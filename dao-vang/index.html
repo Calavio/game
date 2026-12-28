@@ -29,7 +29,7 @@ button:focus{outline:4px solid var(--ink);background:var(--sun);color:var(--dark
 <main id="play"><canvas id="c"></canvas><div id="toast" role="status"></div><div id="menu"></div></main>
 <footer id="keys"></footer>
 <script>
-const $=i=>document.getElementById(i),W=960,H=600,TOP=130,TIME=60;
+const $=i=>document.getElementById(i),W=960,H=600,TOP=130,TIME=90,GOALTIME=60;// TIME: giây mỗi màn; GOALTIME: giây dùng để tính mục tiêu, để thấp hơn TIME cho dễ chơi
 const KID=[{n:'Bé Đỏ',c:'#e63946',d:'#b3202c'},{n:'Bé Xanh',c:'#2f7fe6',d:'#1c57ab'}];
 let store={};try{store=JSON.parse(localStorage.daovang||'{}')}catch{}
 store.run??={};store.best??={};// run: ván đang chơi dở, best: màn xa nhất; khóa 1 = một người, 2 = hai người
@@ -42,7 +42,7 @@ const KIND={g1:{r:13,v:50,w:1.5},g2:{r:23,v:120,w:2.6},g3:{r:42,v:500,w:6},r1:{r
 const OUT=430,BACK=540,BLAST=105;
 const pull=w=>BACK/(1+(w-1)*(G.strong?.45:1));
 const worth=o=>Math.round(KIND[o.k].v*(o.k[0]==='r'&&G.book?5:1)*(o.k==='dia'&&G.polish?1.5:1));
-const G={two:false,lv:1,bank:0,bombs:2,earn:0,share:[0,0],goal:0,time:TIME,on:false,items:[],hooks:[],fx:[]};
+const G={two:false,lv:1,bank:0,bombs:2,earn:0,share:[0,0],total:[0,0],goal:0,time:TIME,on:false,items:[],hooks:[],fx:[]};
 const HX=two=>two?[300,660]:[480];
 function lay(lv,two){// rải đồ, càng xuống sâu càng quý
  const L=[],put=(k,y0,y1,near)=>{const r=KIND[k].r;for(let t=0;t<80;t++){const x=near?near.x+rnd(-95,95):rnd(40+r,W-40-r),y=near?near.y+rnd(-80,80):rnd(y0,y1);
@@ -58,13 +58,13 @@ function lay(lv,two){// rải đồ, càng xuống sâu càng quý
 function estimate(L,two){// số tiền một người thạo có thể đào trong một màn, để đặt mục tiêu vừa sức
  const s=[G.strong,G.book,G.polish];G.strong=G.book=G.polish=false;
  const a=L.filter(o=>o.k!=='tnt'&&!o.k.startsWith('mole')).map(o=>{const d=Math.min(...HX(two).map(h=>Math.hypot(o.x-h,o.y-TOP)));return{v:o.k==='bag'?200:worth(o),t:1.6+d/OUT+d/pull(KIND[o.k].w)}}).sort((p,q)=>q.v/q.t-p.v/p.t);
- [G.strong,G.book,G.polish]=s;let t=TIME*(two?2:1),v=0;for(const o of a)if(t>=o.t){t-=o.t;v+=o.v}return v}
+ [G.strong,G.book,G.polish]=s;let t=GOALTIME*(two?2:1),v=0;for(const o of a)if(t>=o.t){t-=o.t;v+=o.v}return v}
 const share=lv=>G.two?Math.min(.62,.3+.035*lv):Math.min(.5,.27+.03*lv);
 function begin(){Object.assign(G,{earn:0,share:[0,0],time:TIME,on:true,fx:[],items:lay(G.lv,G.two),met:false});
  G.goal=Math.max(150,Math.round(estimate(G.items,G.two)*share(G.lv)/50)*50);
  G.hooks=HX(G.two).map((x,i)=>({x,ph:i*1.6,a:0,len:34,st:'swing',it:null,arm:0}));keepRun();hud();keys()}
-function keepRun(){const m=G.two?2:1;store.run[m]={lv:G.lv,bank:G.bank,bombs:G.bombs,strong:G.strong,book:G.book,polish:G.polish,luck:G.luck};store.best[m]=Math.max(store.best[m]||0,G.lv);save()}
-function newRun(two,old){Object.assign(G,{two,lv:1,bank:0,bombs:2,strong:false,book:false,polish:false,luck:false},old||{});begin()}
+function keepRun(){const m=G.two?2:1;store.run[m]={lv:G.lv,bank:G.bank,bombs:G.bombs,strong:G.strong,book:G.book,polish:G.polish,luck:G.luck,total:[...G.total]};store.best[m]=Math.max(store.best[m]||0,G.lv);save()}
+function newRun(two,old){Object.assign(G,{two,lv:1,bank:0,total:[0,0],bombs:2,strong:false,book:false,polish:false,luck:false},old||{});begin()}
 
 /* ---------- luật chơi ---------- */
 function fire(w){const h=G.hooks[w];if(!G.on||!h||h.st!=='swing')return;h.st='out';snd('fire')}
@@ -80,7 +80,8 @@ function take(w,o){const h=G.hooks[w],x=h.x+(w?-70:70);
   else if(u<.3&&!G.strong){G.strong=true;word(x,TOP-46,'Khỏe hơn!','#fff');snd('coin')}
   else gain(w,u<.55?Math.round(rnd(30,60))*10:u<.75?Math.round(rnd(12,30))*10:Math.round(rnd(1,8))*10,x)}
  else gain(w,worth(o),x)}
-function gain(w,v,x){G.earn+=v;G.share[w]+=v;word(x,TOP-46,'+'+v);snd(v>=400?'rich':v<30?'poor':'coin');
+function gain(w,v,x){G.earn+=v;G.share[w]+=v;if(G.two){G.bank+=v;G.total[w]+=v;keepRun()}// hai người: tiền vào quỹ chung ngay, trượt màn cũng không mất
+ word(x,TOP-46,'+'+v);snd(v>=400?'rich':v<30?'poor':'coin');
  if(!G.met&&G.earn>=G.goal){G.met=true;toast('Đủ tiền qua màn rồi, đào thêm để dành mua đồ!')}}
 function explode(o){// thùng nổ kéo theo mọi thứ ở gần, kể cả thùng khác
  blast(o,BLAST);snd('boom');G.items=G.items.filter(q=>q!==o);const near=G.items.filter(q=>Math.hypot(q.x-o.x,q.y-o.y)<BLAST+KIND[q.k].r*.4);
@@ -97,8 +98,8 @@ function update(dt){
   h.len-=(h.it?pull(KIND[h.it.k].w):BACK*1.25)*dt;if(h.len<=34){h.len=34;h.st='swing';if(h.it){const o=h.it;h.it=null;take(w,o);hud()}}});
  const rest=G.items.some(o=>o.k!=='tnt')||G.hooks.some(h=>h.it);
  if(G.time<=0||!rest)finish()}
-function finish(){if(!G.on)return;G.on=false;G.time=Math.max(0,G.time);const ok=G.earn>=G.goal,who2=G.two?` Bé Đỏ đào ${money(G.share[0])}, bé Xanh đào ${money(G.share[1])}.`:'';hud();
- if(ok){snd('win');G.bank+=G.earn;G.lv++;G.strong=G.book=G.polish=G.luck=false;G.price=[.9,1,1.1][Math.floor(rnd(0,3))]*(1+.07*G.lv);keepRun();
+function finish(){if(!G.on)return;G.on=false;G.time=Math.max(0,G.time);const ok=G.earn>=G.goal,who2=G.two?` Bé Đỏ đào ${money(G.share[0])}, bé Xanh đào ${money(G.share[1])}. Quỹ chung đang có ${money(G.bank)}.`:'';hud();
+ if(ok){snd('win');if(!G.two)G.bank+=G.earn;G.lv++;G.strong=G.book=G.polish=G.luck=false;G.price=[.9,1,1.1][Math.floor(rnd(0,3))]*(1+.07*G.lv);keepRun();
   show('Qua màn '+(G.lv-1)+'!',`Đào được ${money(G.earn)}.`+who2,[['Vào cửa hàng',shop]])}
  else{snd('lose');G.strong=G.book=G.polish=G.luck=false;keepRun();show('Hết giờ!',`Được ${money(G.earn)}, cần ${money(G.goal)}.`+who2,[['Thử lại màn này',()=>{begin();hide()}],['Về đầu',title]])}}
 
@@ -109,7 +110,7 @@ function shop(at=-1){const c=s=>Math.round(s[2]*G.price/10)*10;
  $('menu').querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{const s=SHOP[b.dataset.i];if(s[0]!=='bombs'&&G[s[0]]){toast('Món này mua rồi');return}if(G.bank<c(s)){toast('Chưa đủ tiền');snd('no');return}
   G.bank-=c(s);if(s[0]==='bombs')G.bombs++;else G[s[0]]=true;snd('coin');keepRun();shop(+b.dataset.i)});
  (at<0?$('bt').firstChild:$('menu').querySelector(`[data-i="${at}"]`)).focus()}
-function hud(){$('name').textContent='Màn '+G.lv+(G.two?', hai người':'');$('info').textContent=`${G.earn.toLocaleString('vi-VN')} / ${money(G.goal)} · Thuốc nổ: ${G.bombs} · Còn ${Math.max(0,Math.ceil(G.time))} giây`}
+function hud(){$('name').textContent='Màn '+G.lv+(G.two?', hai người':'');$('info').textContent=`${G.earn.toLocaleString('vi-VN')} / ${money(G.goal)}${G.two?' · Quỹ chung: '+money(G.bank):''} · Thuốc nổ: ${G.bombs} · Còn ${Math.max(0,Math.ceil(G.time))} giây`}
 
 /* ---------- menu ---------- */
 let back=null;
@@ -123,7 +124,7 @@ function nav(dx,dy){const bs=[...$('menu').querySelectorAll('button')],a=documen
  for(const b of bs){if(b===a)continue;const q=b.getBoundingClientRect(),x=q.x+q.width/2-cx,y=q.y+q.height/2-cy,al=x*dx+y*dy,ac=Math.abs(x*dy)+Math.abs(y*dx);if(al<8||dx&&Math.abs(y)>r.height/2)continue;if(al+ac*2<bd){bd=al+ac*2;hit=b}}
  if(!hit&&dx)hit=bs[bs.indexOf(a)+dx];if(hit){hit.focus();snd('step')}}
 function title(){const r=store.run,go=(two,old)=>{const f=()=>{newRun(two,old);hide()};if(two)askJoin(f);else{f()}};
- show('Đào vàng','Móc câu đung đưa, canh đúng lúc thì thả. Đào đủ tiền trước khi hết giờ. Đồ nặng kéo lâu, thùng TNT thì đừng đụng vào.',[...(r[1]?.lv>1?[['Một người, tiếp màn '+r[1].lv,()=>go(false,r[1])]]:[]),[r[1]?.lv>1?'Một người, chơi mới':'Một người',()=>go(false)],...(r[2]?.lv>1?[['Hai người, tiếp màn '+r[2].lv,()=>go(true,r[2])]]:[]),[r[2]?.lv>1?'Hai người, chơi mới':'Hai người',()=>go(true)],['Game khác',()=>{location.href='../index.html'}]])}
+ show('Đào vàng','Móc câu đung đưa, canh đúng lúc thì thả. Đào đủ tiền trước khi hết giờ. Đồ nặng kéo lâu, thùng TNT thì đừng đụng vào.',[...(r[1]?.lv>1?[['Một người, tiếp màn '+r[1].lv,()=>go(false,r[1])]]:[]),[r[1]?.lv>1?'Một người, chơi mới':'Một người',()=>go(false)],...(r[2]?.lv>1||r[2]?.bank>0?[['Hai người, tiếp màn '+r[2].lv,()=>go(true,r[2])]]:[]),[r[2]?.lv>1||r[2]?.bank>0?'Hai người, chơi mới':'Hai người',()=>go(true)],['Game khác',()=>{location.href='../index.html'}]])}
 function pause(){if(!G.on)return;show('Tạm dừng','',[['Chơi tiếp',hide],...(G.met?[['Kết thúc màn sớm',()=>{hide();finish()}]]:[]),['Chơi lại màn này',()=>{begin();hide()}],...(G.two?[['Đổi tay cầm hai bé',()=>askJoin(hide)]]:[]),[store.mute?'Bật âm thanh':'Tắt âm thanh',()=>{store.mute=!store.mute;save();pause()}],['Về đầu',title]]);back=()=>G.two&&srcs.length<2?title():hide()}
 let tt;function toast(s){$('toast').textContent=s;$('toast').classList.add('on');clearTimeout(tt);tt=setTimeout(()=>$('toast').classList.remove('on'),2200)}
 
@@ -193,7 +194,7 @@ function miner(h,w,now){const x=h.x,busy=h.st==='in'&&h.it,c=KID[w],b=busy?Math.
  g.save();g.translate(x-22,TOP-26+b);R(-13,2,11,10,4,'#5b2c83');R(2,2,11,10,4,'#7b3fb0');R(-14,-24,28,29,10,'#f4f1de');R(-14,-9,28,14,5,'#3b5b8c');E(0,-34,16,15,'#f0b48a');E(6,-34,2.6,4,'#222');E(14,-30,4,3.4,'#d98a66');P('#6b3a22',-16,-38,-6,-46,-9,-26,-15,-28);E(1,-43,21,5.5,c.d);R(-13,-60,27,18,10,c.c);E(9,-51,5,5,'#fff6a8');
  if(h.arm){R(10,-26,18,8,4,'#f0b48a')}else R(8,-16,20,8,4,'#f0b48a');g.restore();
  E(x+8,TOP-24,14,14,'#4a2a1f');E(x+8,TOP-24,9,9,'#c98a10');const a=h.len*.09;g.strokeStyle='#fff3e0';g.lineWidth=4;g.beginPath();g.moveTo(x+8,TOP-24);g.lineTo(x+8+Math.cos(a)*17,TOP-24+Math.sin(a)*17);g.stroke();
- if(G.two){g.font='800 19px "Baloo 2",sans-serif';g.textAlign='right';g.lineWidth=5;g.strokeStyle='#fff';const s=c.n+': '+G.share[w];g.strokeText(s,x-52,TOP-22);g.fillStyle=c.d;g.fillText(s,x-52,TOP-22)}}
+ if(G.two){g.font='800 19px "Baloo 2",sans-serif';g.textAlign='right';g.lineWidth=5;g.strokeStyle='#fff';const s=c.n+': '+G.total[w].toLocaleString('vi-VN');g.strokeText(s,x-52,TOP-22);g.fillStyle=c.d;g.fillText(s,x-52,TOP-22)}}
 function rope(h,w,now){const p=tip(h);g.strokeStyle='#2c1a12';g.lineWidth=3.5;g.beginPath();g.moveTo(h.x,TOP-14);g.lineTo(p.x,p.y);g.stroke();g.save();g.translate(p.x,p.y);g.rotate(-h.a);
  if(h.it){g.save();g.translate(0,KIND[h.it.k].r*.8);thing(h.it,now);g.restore()}
  const o=h.it?Math.min(20,KIND[h.it.k].r*.7):11;g.lineCap='round';for(const[c,l]of[['#3a3540',7],['#cfd3da',3.5]]){g.strokeStyle=c;g.lineWidth=l;g.beginPath();g.moveTo(0,-7);g.lineTo(0,0);for(const s of[-1,1]){g.moveTo(0,0);g.quadraticCurveTo(s*(o+5),4,s*o*.7,18)}g.stroke()}E(0,-1,5,5,KID[w].c);g.restore()}

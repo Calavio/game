@@ -1,16 +1,13 @@
-# Đảo đá gạch
+# Góc chơi game
 
-Game giải đố đá gạch cho một hoặc hai người, mỗi chế độ 50 màn. Chạy ngay trên trình duyệt, chơi bằng tay cầm hoặc bàn phím.
+Các game nhỏ chạy trên trình duyệt, chơi bằng tay cầm hoặc bàn phím.
 
-Đá khối gạch thì nó trượt tới khi đụng vật cản. Đưa hết gạch vào ô đánh dấu để mở cửa. Khi chơi hai người, mỗi bé chỉ đá được gạch màu của mình.
+| Game | Thư mục |
+|---|---|
+| Đảo đá gạch | [da-gach](da-gach/) |
 
-| Việc | Tay cầm Xbox | Tay cầm PS | Bàn phím |
-|---|---|---|---|
-| Đi | Cần trái / D-pad | Cần trái / D-pad | WASD hoặc mũi tên |
-| Đá | A | ✕ | Space hoặc Enter |
-| Lùi bước | B | ○ | Z hoặc Backspace |
-| Gợi ý (chỉ khi chơi một người) | X | □ | H |
-| Chơi lại (chỉ khi chơi một người) | Y | △ | R |
-| Tạm dừng | Start | Options | Esc |
+## Thêm game mới
 
-Mở `index.html` bằng Chrome hoặc Edge để chơi.
+1. Tạo thư mục con, tên không dấu và không có khoảng trắng, bên trong có `index.html`.
+2. Thêm một dòng vào mảng `GAMES` trong `index.html` ở thư mục gốc, và một dòng vào bảng trên.
+3. Nếu game lưu dữ liệu bằng `localStorage`, đặt tên khóa riêng cho từng game, vì mọi game dùng chung một địa chỉ web (Đảo đá gạch dùng khóa `dagach`).

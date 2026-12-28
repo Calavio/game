@@ -120,8 +120,8 @@ function show(h,p,btns,html=''){joining=null;$('menu').hidden=false;$('menu').in
 function hide(){$('menu').hidden=true;back=null;document.activeElement?.blur();keys()}
 function nav(dx,dy){const bs=[...$('menu').querySelectorAll('button')],a=document.activeElement;if(!bs.includes(a)){bs[0]?.focus();return}
  const r=a.getBoundingClientRect(),cx=r.x+r.width/2,cy=r.y+r.height/2;let hit,bd=1e9;
- for(const b of bs){if(b===a)continue;const q=b.getBoundingClientRect(),x=q.x+q.width/2-cx,y=q.y+q.height/2-cy,al=x*dx+y*dy,ac=Math.abs(x*dy)+Math.abs(y*dx);if(al<8)continue;if(al+ac*2<bd){bd=al+ac*2;hit=b}}
- if(hit){hit.focus();snd('step')}}
+ for(const b of bs){if(b===a)continue;const q=b.getBoundingClientRect(),x=q.x+q.width/2-cx,y=q.y+q.height/2-cy,al=x*dx+y*dy,ac=Math.abs(x*dy)+Math.abs(y*dx);if(al<8||dx&&Math.abs(y)>r.height/2)continue;if(al+ac*2<bd){bd=al+ac*2;hit=b}}
+ if(!hit&&dx)hit=bs[bs.indexOf(a)+dx];if(hit){hit.focus();snd('step')}}
 function title(){const r=store.run,go=(two,old)=>{const f=()=>{newRun(two,old);hide()};if(two)askJoin(f);else{f()}};
  show('Đào vàng','Móc câu đung đưa, canh đúng lúc thì thả. Đào đủ tiền trước khi hết giờ. Đồ nặng kéo lâu, thùng TNT thì đừng đụng vào.',[...(r[1]?.lv>1?[['Một người, tiếp màn '+r[1].lv,()=>go(false,r[1])]]:[]),[r[1]?.lv>1?'Một người, chơi mới':'Một người',()=>go(false)],...(r[2]?.lv>1?[['Hai người, tiếp màn '+r[2].lv,()=>go(true,r[2])]]:[]),[r[2]?.lv>1?'Hai người, chơi mới':'Hai người',()=>go(true)],['Game khác',()=>{location.href='../index.html'}]])}
 function pause(){if(!G.on)return;show('Tạm dừng','',[['Chơi tiếp',hide],...(G.met?[['Kết thúc màn sớm',()=>{hide();finish()}]]:[]),['Chơi lại màn này',()=>{begin();hide()}],...(G.two?[['Đổi tay cầm hai bé',()=>askJoin(hide)]]:[]),[store.mute?'Bật âm thanh':'Tắt âm thanh',()=>{store.mute=!store.mute;save();pause()}],['Về đầu',title]]);back=()=>G.two&&srcs.length<2?title():hide()}

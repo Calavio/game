@@ -240,8 +240,8 @@ function levels(co=G.co){co=co===true;const A=co?LV2:LV,B=co?store.best2:store.b
  $('menu').querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>play(+b.dataset.i,co));$('menu').querySelector(`[data-i="${co===G.co?G.i:0}"]`).focus();back=title}
 function nav(d){const bs=[...$('menu').querySelectorAll('button')],a=document.activeElement;if(!bs.includes(a)){bs[0]?.focus();return}
  const r=a.getBoundingClientRect(),cx=r.x+r.width/2,cy=r.y+r.height/2,[dx,dy]=DIR[d];let best,bd=1e9;
- for(const b of bs){if(b===a)continue;const q=b.getBoundingClientRect(),x=q.x+q.width/2-cx,y=q.y+q.height/2-cy,al=x*dx+y*dy,ac=Math.abs(x*dy)+Math.abs(y*dx);if(al<8)continue;const s=al+ac*2;if(s<bd){bd=s;best=b}}
- if(best){best.focus();snd('step')}}
+ for(const b of bs){if(b===a)continue;const q=b.getBoundingClientRect(),x=q.x+q.width/2-cx,y=q.y+q.height/2-cy,al=x*dx+y*dy,ac=Math.abs(x*dy)+Math.abs(y*dx);if(al<8||dx&&Math.abs(y)>r.height/2)continue;const s=al+ac*2;if(s<bd){bd=s;best=b}}
+ if(!best&&dx)best=bs[bs.indexOf(a)+dx];if(best){best.focus();snd('step')}}
 let tt;function toast(s){$('toast').textContent=s;$('toast').classList.add('on');clearTimeout(tt);tt=setTimeout(()=>$('toast').classList.remove('on'),2400)}
 
 /* ---------- điều khiển ---------- */

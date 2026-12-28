@@ -113,8 +113,8 @@ function pick(two){show('Mấy vòng đây?',two?'Ai chuyển hết sang cọc �
 function pause(){if(G.over)return;show('Tạm dừng','',[['Chơi tiếp',hide],['Chơi lại từ đầu',()=>{start(G.n,G.two);hide()}],['Chọn số vòng',()=>pick(G.two)],...(G.two?[['Đổi tay cầm hai bé',()=>askJoin(hide)]]:[]),[store.mute?'Bật âm thanh':'Tắt âm thanh',()=>{store.mute=!store.mute;save();pause()}],['Về đầu',title]]);back=hide}
 function nav(dx,dy){const bs=[...$('menu').querySelectorAll('button')],a=document.activeElement;if(!bs.includes(a)){bs[0]?.focus();return}
  const r=a.getBoundingClientRect(),cx=r.x+r.width/2,cy=r.y+r.height/2;let hit,bd=1e9;
- for(const b of bs){if(b===a)continue;const q=b.getBoundingClientRect(),x=q.x+q.width/2-cx,y=q.y+q.height/2-cy,al=x*dx+y*dy,ac=Math.abs(x*dy)+Math.abs(y*dx);if(al<8)continue;if(al+ac*2<bd){bd=al+ac*2;hit=b}}
- if(hit){hit.focus();snd('step')}}
+ for(const b of bs){if(b===a)continue;const q=b.getBoundingClientRect(),x=q.x+q.width/2-cx,y=q.y+q.height/2-cy,al=x*dx+y*dy,ac=Math.abs(x*dy)+Math.abs(y*dx);if(al<8||dx&&Math.abs(y)>r.height/2)continue;if(al+ac*2<bd){bd=al+ac*2;hit=b}}
+ if(!hit&&dx)hit=bs[bs.indexOf(a)+dx];if(hit){hit.focus();snd('step')}}
 let tt;function toast(s){$('toast').textContent=s;$('toast').classList.add('on');clearTimeout(tt);tt=setTimeout(()=>$('toast').classList.remove('on'),2200)}
 
 /* ---------- điều khiển ---------- */

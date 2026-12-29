@@ -45,6 +45,14 @@ function setFund(m,v){const d=readGold();d.run??={};d.run[m]??={lv:1,bank:0,bomb
 const mode=()=>G.two?2:1,R=()=>store.rig[mode()]??={};
 const bank=()=>G.bank,pay=v=>{G.bank=Math.max(0,G.bank+v)},keep=()=>{setFund(mode(),G.bank);save()};
 
+/* ---------- giá dầu và kho thùng ---------- */
+const MID=125,num1=v=>Number.isFinite(v)?v:0;// giá trung bình mỗi thùng
+{const p=store.px;store.px={p:clamp(num1(p?.p)||MID,85,185),h:Array.isArray(p?.h)?p.h.filter(Number.isFinite).slice(-24):[],why:typeof p?.why==='string'?p.why:''};if(store.px.h.length<2)store.px.h=[118,122,MID]}
+const D=()=>{const a=store.depot??={},d=a[mode()]??={};d.oil=Math.max(0,Math.round(num1(d.oil)));if(!Array.isArray(d.ve))d.ve=[];d.ve[0]=1;return d};
+const UP=['Trời lạnh, nhiều nhà cần sưởi','Mùa du lịch, xe chạy nhiều','Nhà máy mở thêm, cần nhiều dầu','Bão lớn, tàu dầu tới trễ'],DN=['Nhiều mỏ mới cùng bán dầu','Trời ấm, ít nhà cần sưởi','Nhiều người đổi sang xe điện','Kho dầu các nơi đang đầy'];
+let mt=0;function market(dt){if((mt+=dt)<25)return;mt=0;const x=store.px,big=Math.random()<.3?(Math.random()<.5?1:-1)*rnd(16,30):0,o=x.p;x.p=Math.round(clamp(o+(MID-o)*.14+rnd(-11,11)+big,85,185));if(x.p===o)x.p+=o>MID?-1:1;x.why=(x.p>o?UP:DN)[Math.random()*4|0];x.h=[...x.h,x.p].slice(-24);save();hud();if($('px'))pxDraw()}
+const trend=()=>{const h=store.px.h;return h.at(-1)>=h.at(-2)?'▲':'▼'},price=()=>store.px.p+' đồng/thùng '+trend();
+
 /* ---------- thiết bị ---------- */
 // p: giá từng cấp; b: bộ phận bắt buộc phải có mới đi khoan được
 const PIPE=[0,1000,2000,3500,5000],SPIN=[0,20,32,48],COOL=[0,.17,.24,.32];
@@ -79,17 +87,18 @@ function open(s){// vào bãi mới: giấu vài túi dầu và vài "bẫy" ch�
  G.site=s;const spots=[],far=(x,g)=>spots.every(q=>Math.abs(q-x)>g),place=(w)=>{for(let t=0;t<200;t++){const x=rnd(180,WORLD-180);if(far(x,w)){spots.push(x);return x}}return null};
  G.pools=[];for(let i=0;i<4;i++){const x=place(430);if(x===null)continue;const w=rnd(120,165),gas=Math.random()<.22;G.pools.push({x,w,h:rnd(34,48)+s.max/120,y:s.max*rnd(.4,.88),gas,v:Math.round(rnd(...s.v)*(gas?.6:1)/100)*100,seen:false,done:false})}
  G.traps=[];for(let i=0;i<3;i++){const x=place(290);if(x!==null)G.traps.push({x,w:rnd(70,100),k:rnd(.6,1.05)})}
- Object.assign(G,{x:1500,want:1500,wells:[],seis:{},fx:[],tried:0,st:'pick',d:0,cost:0});hud();keys();hide();toast('Chọn chỗ rồi khoan. Không ai biết chắc dầu ở đâu!')}
+ Object.assign(G,{tr:null,x:1500,want:1500,wells:[],seis:{},fx:[],tried:0,st:'pick',d:0,cost:0});hud();keys();hide();toast('Chọn chỗ rồi khoan. Không ai biết chắc dầu ở đâu!')}
 function walk(dx){G.want=clamp(G.want+dx*60,100,WORLD-100);snd('step')}
 const limit=()=>Math.min(G.site.max,PIPE[R().can]);
 function act(w){// nút chính
+ if(G.st==='load'){load();return}if(G.st==='trip'){if(crew(w,1,'Bé Xanh lo bấm còi và tốc độ nhé'))horn();return}
  if(G.st==='pick'){if(Math.abs(G.want-G.x)>4)return;if(G.wells.some(q=>Math.abs(q.x-G.x)<50)){toast('Chỗ này khoan rồi, dời đi chỗ khác nhé');snd('no');return}
-  if(G.bank<G.site.fee){show('Hết tiền thuê bãi!',`Mỗi giếng ở ${G.site.n} cần ${money(G.site.fee)}, quỹ còn ${money(G.bank)}.`,[['Đi đào vàng kiếm tiền',gold],['Chọn bãi khác',sites],['Về dàn khoan',yard]]);G.st='off';return}
+  if(G.bank<G.site.fee){show('Hết tiền thuê bãi!',`Mỗi giếng ở ${G.site.n} cần ${money(G.site.fee)}, quỹ còn ${money(G.bank)}.`,[...(D().oil?[['Bán dầu trong kho',depot]]:[]),['Đi đào vàng kiếm tiền',gold],['Chọn bãi khác',sites],['Về dàn khoan',yard]]);G.st='off';return}
   pay(-G.site.fee);keep();Object.assign(G,{st:'drill',d:0,gear:1,heat:.1,stuck:0,cost:G.site.fee,lay:-1,near:null,t:0,kickAt:Math.random()<(G.site===SITE[0]?.2:.4)?limit()*rnd(.25,.8):0});G.tried++;snd('start');hud();keys();return}
  if(G.st==='drill'){if(crew(w,1))pump();return}
  if(G.st==='kick'||G.st==='gush'&&G.up<=0){G.taps++;snd('valve');rumble(Math.max(0,w),.4,60)}}
-function crew(w,role){// hai người: bé Đỏ chỉnh tốc độ, bé Xanh bơm bùn
- if(!G.two||srcs[0]==='T'||w===role)return true;toast(role?'Bé Xanh lo bơm bùn nhé':'Bé Đỏ lo chỉnh tốc độ nhé');return false}
+function crew(w,role,msg){// hai người: bé Đỏ chỉnh tốc độ, bé Xanh bơm bùn
+ if(!G.two||srcs[0]==='T'||w===role)return true;toast(msg||(role?'Bé Xanh lo bơm bùn nhé':'Bé Đỏ lo chỉnh tốc độ nhé'));return false}
 function gear(d){const g=clamp(G.gear+d,0,2);if(g===G.gear)return;G.gear=g;toast(['Khoan chậm, mũi ít nóng','Khoan vừa','Khoan nhanh, mũi mau nóng'][g]);snd('step')}
 function pump(){if(G.st!=='drill')return;G.heat=Math.max(0,G.heat-COOL[R().bun]);G.mud=1;snd('mud')}
 function seismic(){if(G.st!=='pick')return;const lv=R().chan;if(!lv){toast('Phải mua xe đo địa chấn mới đo được');return}const c=Math.round(G.site.fee*.4);if(G.bank<c){toast('Không đủ tiền đo');snd('no');return}
@@ -97,7 +106,7 @@ function seismic(){if(G.st!=='pick')return;const lv=R().chan;if(!lv){toast('Ph�
  pay(-c);const b=Math.round(G.x/BIN),noise=lv>1?.13:.28;for(let i=b-7;i<=b+7;i++){const x=i*BIN;if(x<0||x>WORLD||G.seis[i]!==undefined)continue;let v=.12;for(const p of G.pools)if(!p.done)v+=.85*Math.exp(-(((x-p.x)/p.w*1.35)**2));for(const p of G.traps)v+=p.k*(lv>1?.75:.95)*Math.exp(-(((x-p.x)/p.w)**2));G.seis[i]=clamp(v+rnd(-noise,noise),.04,1)}
  G.wave=1;snd('quake');rumble(0,.8,400);keep();hud();toast('Cột càng cao càng có thể có dầu, nhưng máy cũng có lúc nhầm')}
 const speed=()=>{const h=G.site.L[layer(G.x,G.d)][2];return SPIN[R().xoay]*[.55,1,1.5][G.gear]/(1+.4*Math.max(0,h-1-R().mui))};
-function update(dt){G.t+=dt;G.mud=Math.max(0,(G.mud||0)-dt*2);G.wave=Math.max(0,(G.wave||0)-dt*.8);
+function update(dt){G.t+=dt;if(G.st==='load'||G.st==='trip'){tripStep(dt);return}G.mud=Math.max(0,(G.mud||0)-dt*2);G.wave=Math.max(0,(G.wave||0)-dt*.8);
  for(const f of G.fx){f.t+=dt;f.x+=f.vx*dt;f.y+=f.vy*dt;f.vy+=420*dt}G.fx=G.fx.filter(f=>f.t<f.l&&f.y<GY+4);
  if(G.st==='pick'){G.x+=clamp(G.want-G.x,-420*dt,420*dt)}
  const bx=clamp(G.x-W/2,0,WORLD-W);G.cam.x+=(bx-G.cam.x)*Math.min(1,dt*6);
@@ -120,14 +129,15 @@ function update(dt){G.t+=dt;G.mud=Math.max(0,(G.mud||0)-dt*2);G.wave=Math.max(0,
   else if((G.end=(G.end||0)+dt)>1.3)won()}}
 const rigTop=()=>232;
 function hit(p){p.seen=p.done=true;p.at=G.d;Object.assign(G,{st:'gush',hit:p,up:G.d,taps:0,end:0,spill:0,rum:0});G.wells.push({x:G.x,d:G.d,ok:p});store.rec.hit++;store.rec.deep=Math.max(store.rec.deep,Math.round(G.d));snd('rich');keys()}
-function won(){const p=G.hit,b=[1,1.25,1.5][R().gat||0],v=Math.round(p.v*b*(1-G.spill)/10)*10;pay(v);store.rec.oil+=v;keep();hud();snd('win');G.st='off';
- show(p.gas?'Trúng mỏ khí đốt!':'Trúng dầu rồi!',`Ở độ sâu ${num(p.at)} m. Bán được ${money(v)}, chi phí giếng này ${money(G.cost)}.`+(p.gas?' Khí đốt dùng để nấu ăn và phát điện.':` Phun mất ${Math.round(G.spill*100)}% vì đóng van ${G.spill>.15?'hơi chậm':'nhanh'}. Ngoài đời, người ta luôn cố khóa van sớm để dầu không phun ra ngoài.`),after())}
+function won(){const p=G.hit,b=[1,1.25,1.5][R().gat||0],n=Math.max(1,Math.round(p.v*b*(1-G.spill)/100)),v=n*store.px.p;if(p.gas){pay(v);store.rec.oil+=v}else D().oil+=n;keep();hud();snd('win');G.st='off';
+ show(p.gas?'Trúng mỏ khí đốt!':'Trúng dầu rồi!',`Ở độ sâu ${num(p.at)} m. ${p.gas?`Khí đi theo đường ống, bán ngay được ${money(v)}`:`Được ${num(n)} thùng dầu, đã cất vào kho`}. Chi phí giếng này ${money(G.cost)}.`+(p.gas?' Khí đốt dùng để nấu ăn và phát điện.':` Phun mất ${Math.round(G.spill*100)}% vì đóng van ${G.spill>.15?'hơi chậm':'nhanh'}. Ngoài đời, người ta luôn cố khóa van sớm để dầu không phun ra ngoài.`),p.gas?after():[['Chở dầu đi bán',depot],...after()])}
 function dry(){const deep=limit()<G.site.max;G.wells.push({x:G.x,d:G.d});store.rec.dry++;store.rec.deep=Math.max(store.rec.deep,Math.round(G.d));keep();G.st='off';snd('lose');
  show('Giếng khô!',`Khoan tới ${num(G.d)} m mà không gặp dầu, tốn ${money(G.cost)}.`+(deep?' Cần khoan hết chiều dài rồi, mua thêm mới xuống sâu hơn được.':' Ngoài đời, nhiều giếng thăm dò cũng không có dầu, phải thử chỗ khác.'),after())}
 function after(){const rest=G.pools.some(p=>!p.done);return[...(rest?[['Khoan chỗ khác ở đây',()=>{Object.assign(G,{st:'pick',d:0,cost:0});hide();hud();keys()}]]:[]),['Chọn bãi khác',sites],['Về dàn khoan',yard]]}
-function ask(){if(G.st==='pick')show('Rời bãi này?','Đi rồi thì lần sau dầu nằm ở chỗ khác.',[['Ở lại khoan tiếp',hide],['Chọn bãi khác',sites],['Về dàn khoan',yard]]);
+function ask(){if(G.st==='load'){depot();return}if(G.st==='trip')show('Quay về kho?','Chưa bán được, dầu trên xe được cất lại vào kho.',[['Đi tiếp',hide],['Quay về kho',depot]]);else if(G.st==='pick')show('Rời bãi này?','Đi rồi thì lần sau dầu nằm ở chỗ khác.',[['Ở lại khoan tiếp',hide],['Chọn bãi khác',sites],['Về dàn khoan',yard]]);
  else if(G.st==='drill')show('Rút cần khoan lên?',`Đang ở ${num(G.d)} m, đã tốn ${money(G.cost)}. Rút lên thì bỏ giếng này.`,[['Khoan tiếp',hide],['Rút lên, tìm chỗ khác',()=>{G.wells.push({x:G.x,d:G.d});keep();Object.assign(G,{st:'pick',d:0,cost:0});hide();hud();keys()}]]);else return;back=hide}
-function hud(){if(G.st==='off'&&!G.cost){$('name').textContent='Khoan dầu';$('info').textContent='Quỹ: '+money(G.bank);return}
+function hud(){const T=G.tr;if(T&&G.st!=='off'){$('name').textContent=T.d.n;$('info').textContent=`${VE[T.i].n}: ${num(aboard())} / ${num(VE[T.i].cap)} thùng · Giá dầu: ${price()}`;return}
+ if(G.st==='off'&&!G.cost){$('name').textContent='Khoan dầu';$('info').textContent='Quỹ: '+money(G.bank)+' · Kho: '+num(D().oil)+' thùng · Giá dầu: '+price();return}
  $('name').textContent=G.site.n;$('info').textContent=`Quỹ: ${money(G.bank)}`+(G.st==='pick'?` · Thuê bãi mỗi giếng: ${money(G.site.fee)}`:` · Giếng này tốn: ${money(G.cost)}`)}
 
 /* ---------- menu ---------- */
@@ -144,19 +154,49 @@ function nav(dx,dy){const bs=[...$('menu').querySelectorAll('button')],a=documen
 const oilrig=()=>{location.href='../khoan-dau/index.html'};// dùng chung quỹ tiền với trang này
 addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
 const gold=()=>{location.href='../dao-vang/index.html'};
-function title(){G.st='off';G.cost=0;const a=store.done,go=two=>{G.two=two;const m=mode();if(!store.done[m]){store.done[m]=1;setFund(m,fund(m)+5000);save();toast('Tặng bé 5.000 đồng vốn mở công ty dầu!')}G.bank=fund(m);yard()},lab=m=>money(fund(m)+(a[m]?0:5000)),r=store.rec;
+function title(){G.tr=null;G.st='off';G.cost=0;const a=store.done,go=two=>{G.two=two;const m=mode();if(!store.done[m]){store.done[m]=1;setFund(m,fund(m)+5000);save();toast('Tặng bé 5.000 đồng vốn mở công ty dầu!')}G.bank=fund(m);yard()},lab=m=>money(fund(m)+(a[m]?0:5000)),r=store.rec;
  show('Khoan dầu','Mua đủ dàn khoan rồi đi tìm dầu dưới lòng đất. Tiền dùng chung với game Đào vàng.'+(r.hit?` Đã trúng ${r.hit} giếng, sâu nhất ${num(r.deep)} m.`:''),[['Một người, quỹ '+lab(1),()=>go(false)],['Hai người, quỹ '+lab(2),()=>askJoin(()=>{go(true)})],['Đi đào vàng',gold],['Xây thành phố',()=>{location.href='../thanh-pho/index.html'}],['Game khác',()=>{location.href='../index.html'}]]);hud()}
-function yard(at=''){if(typeof at!=='string')at='';G.st='off';G.cost=0;const l=lack(),r=R();
+function yard(at=''){if(typeof at!=='string')at='';G.tr=null;G.st='off';G.cost=0;const l=lack(),r=R();
  const card=q=>{const v=r[q.k]||0,p=q.p[v],d=q.d[Math.min(v,q.d.length-1)];return`<button data-k="${q.k}" aria-disabled="${!p||G.bank<p}">${q.n}${q.p.length>1&&v?' cấp '+v:''}<small>${d}</small><small class="pr">${p?(v?'Nâng cấp: ':'')+money(p):'Đã có'}</small></button>`};
- show('Dàn khoan của bé',`Quỹ: ${money(G.bank)}. `+(l.length?`Còn thiếu ${l.length} bộ phận bắt buộc: ${l.map(q=>q.n.toLowerCase()).join(', ')}.`:'Đủ bộ rồi, đi khoan thôi!'),[[l.length?'Chưa đủ để đi khoan':'Đi khoan dầu',()=>{if(lack().length){toast('Mua đủ bộ phận bắt buộc đã nhé');snd('no')}else sites()}],['Đi đào vàng kiếm tiền',gold],['Về đầu',title]],
+ show('Dàn khoan của bé',`Quỹ: ${money(G.bank)}. `+(l.length?`Còn thiếu ${l.length} bộ phận bắt buộc: ${l.map(q=>q.n.toLowerCase()).join(', ')}.`:'Đủ bộ rồi, đi khoan thôi!'),[[l.length?'Chưa đủ để đi khoan':'Đi khoan dầu',()=>{if(lack().length){toast('Mua đủ bộ phận bắt buộc đã nhé');snd('no')}else sites()}],['Kho dầu: '+num(D().oil)+' thùng',depot],['Đi đào vàng kiếm tiền',gold],['Về đầu',title]],
   '<canvas class="yard" width="1400" height="560"></canvas><h2>Bộ phận bắt buộc</h2><div class="grid cars">'+PART.filter(q=>q.b).map(card).join('')+'</div><h2>Mua thêm để khoan giỏi hơn</h2><div class="grid">'+PART.filter(q=>!q.b).map(card).join('')+'</div>');
  $('menu').firstChild.classList.add('wide');hud();back=title;yardDraw();
  $('menu').querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{const q=PART.find(z=>z.k===b.dataset.k),v=r[q.k]||0,p=q.p[v];if(!p){toast(q.n+' đã tốt nhất rồi');return}if(G.bank<p){toast('Chưa đủ tiền, cần thêm '+money(p-G.bank));snd('no');return}
   pay(-p);r[q.k]=v+1;keep();snd('rich');yard(q.k);if(q.b&&!v&&!lack().length)toast('Dàn khoan đủ bộ rồi, đi khoan được rồi!')});
  if(at)$('menu').querySelector(`[data-k="${at}"]`).focus();else{(l.length?$('menu').querySelector(`[data-k="${l[0].k}"]`):$('bt').firstChild).focus();$('menu').scrollTop=0}}
-function sites(){G.st='off';G.cost=0;show('Khoan ở đâu?','Quỹ: '+money(G.bank)+'. Bãi càng khó thì dầu càng nhiều tiền.',[['Về dàn khoan',yard]],'<div class="grid">'+SITE.map((s,i)=>{const m=missing(s);return`<button data-s="${i}" aria-disabled="${!!m.length}">${s.n}<small>${s.t}</small><small>Sâu tới ${num(s.max)} m, thuê ${money(s.fee)} mỗi giếng</small><small class="pr">${m.length?'Cần '+m.join(', '):'Mỗi túi dầu '+num(s.v[0])+' – '+money(s.v[1])}</small></button>`}).join('')+'</div>');
+function sites(){G.st='off';G.cost=0;show('Khoan ở đâu?','Quỹ: '+money(G.bank)+'. Bãi càng khó thì dầu càng nhiều tiền.',[['Về dàn khoan',yard]],'<div class="grid">'+SITE.map((s,i)=>{const m=missing(s);return`<button data-s="${i}" aria-disabled="${!!m.length}">${s.n}<small>${s.t}</small><small>Sâu tới ${num(s.max)} m, thuê ${money(s.fee)} mỗi giếng</small><small class="pr">${m.length?'Cần '+m.join(', '):'Mỗi túi dầu '+num(s.v[0]/100)+' – '+num(s.v[1]/100)+' thùng'}</small></button>`}).join('')+'</div>');
  $('menu').firstChild.classList.add('wide');back=yard;hud();$('menu').querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{const s=SITE[b.dataset.s],m=missing(s);if(m.length){toast('Cần '+m.join(', '));snd('no');return}snd('up');open(s)})}
 function pause(){if(G.st==='off')return;show('Tạm dừng','',[['Chơi tiếp',hide],...(G.two?[['Đổi tay cầm hai bé',()=>askJoin(hide)]]:[]),[store.mute?'Bật âm thanh':'Tắt âm thanh',()=>{store.mute=!store.mute;save();pause()}],['Về dàn khoan',()=>{keep();yard()}]]);back=()=>G.two&&srcs.length<2?title():hide()}
+/* ---------- kho dầu, chất hàng, chở đi bán ---------- */
+// cap: số thùng; len: chiều dài khi vẽ; bed: góc dưới bên trái chỗ chất hàng; sw, sh: cỡ mỗi ô trong 8 ô
+const VE=[{n:'Xe tải nhỏ',cap:40,p:0,len:150,bed:[10,-24],sw:23,sh:25},{n:'Xe tải lớn',cap:160,p:15000,len:205,bed:[8,-26],sw:35,sh:29},{n:'Xe container',cap:480,p:45000,len:285,bed:[8,-28],sw:53,sh:32,box:1},{n:'Thuyền chở thùng',cap:240,p:30000,sea:1,len:225,bed:[60,-34],sw:33,sh:26},{n:'Tàu container',cap:1600,p:120000,sea:1,len:345,bed:[78,-46],sw:54,sh:30,box:1}];
+const DEST=[{n:'Nhà máy lọc dầu',k:1,len:5200,t:'Gần, đường dễ đi.'},{n:'Thành phố lớn',k:1.15,len:9400,t:'Xa hơn, trả giá cao hơn 15%.'},{n:'Cảng bên kia vịnh',sea:1,k:1.15,len:6200,t:'Đi biển, trả giá cao hơn 15%.'},{n:'Cảng nước ngoài',sea:1,k:1.35,len:11000,t:'Rất xa, trả giá cao hơn 35%.'}];
+const aboard=()=>G.tr.s.reduce((a,b)=>a+b,0),PIC=(c,i,full)=>{const k=g;g=c.getContext('2d');const v=VE[i],z=Math.min(300/v.len,1.7);g.setTransform(z,0,0,z,160-v.len*z/2,142);veh(i,Array(8).fill(full?1:0),0);g=k};
+function pxDraw(){const x=store.px,c=$('pc').getContext('2d'),h=x.h,X=i=>16+i*568/Math.max(1,h.length-1),Y=v=>104-(v-80)/110*92;$('px').textContent='Giá dầu hôm nay: '+price()+(x.why?'. '+x.why+'.':'');c.clearRect(0,0,600,116);c.setLineDash([6,6]);c.strokeStyle='#fff3e055';c.lineWidth=2;c.beginPath();c.moveTo(16,Y(MID));c.lineTo(584,Y(MID));c.stroke();c.setLineDash([]);c.strokeStyle='#ffd23f';c.lineWidth=4;c.lineJoin='round';c.beginPath();h.forEach((v,i)=>c.lineTo(X(i),Y(v)));c.stroke();c.fillStyle='#ffd23f';c.beginPath();c.arc(X(h.length-1),Y(h.at(-1)),7,0,7);c.fill();const b=$('quick');if(b)b.textContent=quickTx()}
+const quickN=()=>Math.round(D().oil*store.px.p*.75),quickTx=()=>'Bán nhanh cho lái buôn, được '+money(quickN());
+function depot(at){if(typeof at!=='number')at=-1;G.tr=null;G.st='off';G.cost=0;const d=D();
+ show('Kho dầu',d.oil?`Có ${num(d.oil)} thùng. Chọn xe hoặc tàu để chở đi bán, giá thấp thì cứ để đó chờ giá lên.`:'Kho đang trống. Khoan trúng dầu thì thùng dầu được cất ở đây.',[...(d.oil?[['x',()=>{const v=quickN();pay(v);store.rec.oil+=v;d.oil=0;keep();snd('win');toast('Bán nhanh được '+money(v));depot()}]]:[]),['Đi khoan dầu',()=>lack().length?yard():sites()],['Về dàn khoan',yard]],
+  '<p id="px" style="margin-bottom:4px"></p><canvas id="pc" width="600" height="116" style="position:static;display:block;width:min(600px,100%);height:auto;margin:0 auto 8px;background:#0f242c;border-radius:12px"></canvas><div class="grid cars" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">'+VE.map((v,i)=>`<button data-v="${i}" aria-disabled="${d.ve[i]?!d.oil:G.bank<v.p}"><canvas width="320" height="160"></canvas>${v.n}<small>Chở ${num(v.cap)} thùng, ${v.sea?'đi biển':'đi đường bộ'}</small><small class="pr">${d.ve[i]?'Đã có, chọn để chở':money(v.p)}</small></button>`).join('')+'</div>');
+ $('menu').firstChild.classList.add('wide');if(d.oil)$('bt').firstChild.id='quick';back=yard;hud();pxDraw();
+ const bs=[...$('menu').querySelectorAll('[data-v]')];bs.forEach((b,i)=>{PIC(b.querySelector('canvas'),i,d.ve[i]);b.onclick=()=>{const v=VE[i];if(!d.ve[i]){if(G.bank<v.p){toast('Chưa đủ tiền, cần thêm '+money(v.p-G.bank));snd('no');return}pay(-v.p);d.ve[i]=1;keep();snd('rich');depot(i);toast('Đã mua '+v.n.toLowerCase());return}
+  if(!d.oil){toast('Kho chưa có dầu, đi khoan đã nhé');snd('no');return}snd('up');where(i)}});
+ const own=VE.map((v,i)=>i).filter(i=>d.ve[i]);bs[at>=0?at:own.at(-1)].focus();if(at<0)$('menu').scrollTop=0}
+function where(i){show('Chở đi đâu?',`${VE[i].n} chở được ${num(Math.min(VE[i].cap,D().oil))} thùng mỗi chuyến. Giá có thể đổi trong lúc đi đường.`,[['Chọn xe khác',()=>depot(i)]],'<div class="grid" style="grid-template-columns:1fr 1fr">'+DEST.map((e,j)=>!e.sea===!VE[i].sea?`<button data-e="${j}">${e.n}<small>${e.t}</small><small class="pr">Đang mua ${num(store.px.p*e.k)} đồng mỗi thùng</small></button>`:'').join('')+'</div>');back=()=>depot(i);$('menu').querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>begin(i,DEST[b.dataset.e]));$('menu').querySelector('[data-e]').focus()}
+function begin(i,d){const v=VE[i];G.tr={i,d,s:Array(8).fill(0),fly:[],x:0,y:1,lane:1,g:1,safe:0,lost:0,hits:0,horn:0,o:[]};const T=G.tr;
+ for(let x=1000;x<d.len-450;x+=v.len+rnd(300,470)){const a=[0,1,2].sort(()=>Math.random()-.5).slice(0,Math.random()<.35?2:1);for(const l of a)T.o.push({x,l,y:l,k:Math.random()*3|0})}
+ G.st='load';hide();hud();snd('up');toast(G.two?'Hai bé cùng chất hàng nào!':'Bấm để chất thùng dầu lên')}
+const left=()=>D().oil-aboard(),full=()=>left()<=0||G.tr.s.every(q=>q);
+function load(){const T=G.tr;if(full()){go();return}const j=T.s.indexOf(0);T.s[j]=Math.min(VE[T.i].cap/8,left());T.fly.push({j,t:0});snd('drum');hud();keys()}
+function go(){const T=G.tr;if(!aboard()){toast('Chất ít nhất một lượt thùng đã nhé');return}T.fly=[];G.st='trip';snd('start');hud();keys();toast(G.two?'Bé Đỏ lái tránh vật cản, bé Xanh lo còi và tốc độ':'Đi lên, đi xuống để tránh vật cản')}
+function lane(d){const T=G.tr,l=clamp(T.lane+d,0,2);if(l!==T.lane){T.lane=l;snd('step')}}
+function pace(d){const T=G.tr,k=clamp(T.g+d,0,2);if(k!==T.g){T.g=k;toast(['Đi chậm','Đi vừa','Đi nhanh'][k]);snd('step')}}
+function horn(){const T=G.tr;if(T.horn>0)return;T.horn=.8;snd('horn');for(const o of T.o)if(o.k===0&&!o.go&&o.x>T.x-40&&o.x<T.x+620)o.go=1}
+function tripStep(dt){const T=G.tr,v=VE[T.i];for(const f of T.fly)f.t+=dt*2.6;T.fly=T.fly.filter(f=>f.t<1);if(G.st==='load')return;
+ T.x+=[215,300,390][T.g]*dt*(T.safe>1?.45:1);T.y+=clamp(T.lane-T.y,-4.5*dt,4.5*dt);T.safe=Math.max(0,T.safe-dt);T.horn=Math.max(0,T.horn-dt);
+ for(const o of T.o){if(o.go)o.go+=dt;if(o.hit||o.go||T.safe>0)continue;if(o.x-22<T.x&&o.x+22>T.x-v.len*.85&&Math.abs(o.l-T.y)<.55){o.hit=1;T.safe=2;T.hits++;let n=Math.max(1,Math.round(aboard()*.05)),j=7;T.lost+=n;D().oil-=n;for(;n>0&&j>=0;j--){const q=Math.min(n,T.s[j]);T.s[j]-=q;n-=q}save();hud();snd('crash');rumble(0,.9,300);toast(v.sea?'Va mất rồi! Thùng rơi xuống biển, đội cứu hộ đi vớt':'Xóc quá! Rơi mất vài thùng dầu');if(!aboard()){G.st='off';show('Rơi hết dầu rồi!','Chuyến này không còn thùng nào để bán.',[['Về kho dầu',depot]]);return}}}
+ if(T.x>=T.d.len)sold()}
+function sold(){const T=G.tr,n=aboard(),c=Math.round(store.px.p*T.d.k),v=n*c;G.st='off';D().oil-=n;pay(v);store.rec.oil+=v;keep();hud();snd('win');const rest=D().oil;
+ show('Bán xong rồi!',`${num(n)} thùng × ${num(c)} đồng = ${money(v)}. `+(T.lost?`Dọc đường rơi mất ${num(T.lost)} thùng.`:'Lái giỏi quá, không rơi thùng nào!')+` Quỹ có ${money(G.bank)}.`,[...(rest?[['Chở chuyến nữa, kho còn '+num(rest)+' thùng',()=>begin(T.i,T.d)]]:[]),['Về kho dầu',depot],['Đi khoan tiếp',()=>lack().length?yard():sites()]])}
 let tt;function toast(s){$('toast').textContent=s;$('toast').classList.add('on');clearTimeout(tt);tt=setTimeout(()=>$('toast').classList.remove('on'),2200)}
 
 /* ---------- điều khiển ---------- */
@@ -166,11 +206,12 @@ const KD={ArrowDown:[0,1,'R'],KeyS:[0,1,'L'],ArrowLeft:[-1,0,'R'],KeyA:[-1,0,'L'
  KA={Space:['kick','L'],KeyJ:['kick','L'],Enter:['kick','R'],NumpadEnter:['kick','R'],KeyZ:['undo','L'],Backspace:['undo','R'],KeyH:['hint','L'],Escape:['pause','L'],KeyP:['pause','L']};
 const who=s=>G.two?srcs.indexOf(s):0;
 function dir(dx,dy,s){if(!$('menu').hidden){nav(dx,dy);return}
+ if(G.st==='load'){if(dx>0)go();return}if(G.st==='trip'){if(dy){if(crew(who(s),0,'Bé Đỏ lo lái tránh vật cản nhé'))lane(dy)}else if(crew(who(s),1,'Bé Xanh lo bấm còi và tốc độ nhé'))pace(dx);return}
  if(G.st==='pick'){if(dx)walk(dx);else if(dy<0)seismic()}else if(G.st==='drill'&&dx){if(crew(who(s),0))gear(dx)}}
 function press(a,s){
  if(!$('menu').hidden){if(joining&&a==='kick'&&!srcs.includes(s)){join(s);return}
   if(a==='kick')document.activeElement?.tagName==='BUTTON'?document.activeElement.click():$('menu').querySelector('button')?.focus();else if((a==='undo'||a==='pause')&&back)back();return}
- if(a==='pause')pause();else if(a==='hint')seismic();else if(a==='undo')ask();else if(a==='kick')act(who(s))}
+ if(a==='pause')pause();else if(a==='hint'){if(!G.tr)seismic()}else if(a==='undo')ask();else if(a==='kick')act(who(s))}
 addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;const d=KD[e.code],a=KA[e.code];if(!d&&!a)return;e.preventDefault();setDev('key');if(d)dir(...d);else if(!e.repeat)press(...a)});
 const STD={kick:0,undo:1,hint:2,restart:3,pause:9};let MAP={};try{MAP=JSON.parse(localStorage.dagach||'{}').map||{}}catch{}// dùng chung nút đã cài ở Đảo đá gạch
 const pmap=p=>MAP[p.id]||STD;
@@ -193,7 +234,8 @@ const srcName=s=>s==='L'?'Bàn phím, W A S D':s==='R'?'Bàn phím, mũi tên':'
 function join(s){srcs.push(s);const i=srcs.length-1;$('j'+i).textContent=srcName(s);snd('up');rumble(i,.6,200);if(srcs.length===2){const f=joining;joining=null;f()}}
 function setDev(d){if(d===device)return;device=d;keys()}
 function keys(){const p=device==='pad'&&padOn,m=p&&pmap(p),K={kick:'Space',undo:'Z',hint:'H',pause:'Esc'},lab=a=>p?bname(p,m[a]):K[a],t2=G.two&&srcs[0]!=='T';
- const me=[t2?KID[0].c:'',t2?KID[1].c:''],L=G.st==='pick'?[['← →','Dời dàn khoan',()=>{}],[lab('kick'),'Khoan ở đây',()=>act(0)],...(R().chan?[['↑','Đo địa chấn',seismic]]:[]),[lab('undo'),'Đi về',ask]]
+ const me=[t2?KID[0].c:'',t2?KID[1].c:''],L=G.st==='load'?[full()?[lab('kick'),'Xuất phát',go]:[lab('kick'),'Chất thùng lên',load],...(aboard()&&!full()?[['→','Xuất phát luôn',go]]:[]),[lab('undo'),'Về kho',ask]]:G.st==='trip'?[['↑','Lên',()=>lane(-1),me[0]],['↓','Xuống',()=>lane(1),me[0]],['←','Chậm',()=>pace(-1),me[1]],['→','Nhanh',()=>pace(1),me[1]],[lab('kick'),'Bấm còi',horn,me[1]],[lab('undo'),'Về kho',ask]]
+  :G.st==='pick'?[['← →','Dời dàn khoan',()=>{}],[lab('kick'),'Khoan ở đây',()=>act(0)],...(R().chan?[['↑','Đo địa chấn',seismic]]:[]),[lab('undo'),'Đi về',ask]]
   :G.st==='drill'?[['←','Khoan chậm',()=>gear(-1),me[0]],['→','Khoan nhanh',()=>gear(1),me[0]],[lab('kick'),'Bơm bùn làm mát',()=>pump(),me[1]],[lab('undo'),'Rút cần khoan',ask]]
   :['kick','gush'].includes(G.st)?[[lab('kick'),'Bấm liên tục để đóng van',()=>act(1)]]:[];
  $('keys').replaceChildren(...[...L,[lab('pause'),'Tạm dừng',pause]].map(([k,t,f,c])=>{const s=document.createElement('span'),q=document.createElement('kbd');q.textContent=k;if(c){q.style.background=c;q.style.color='#fff'}s.append(q,t);s.style.cursor='pointer';s.onclick=()=>{if($('menu').hidden)f()};return s}))}
@@ -206,7 +248,7 @@ const VOL=4;// âm lượng chung của game
 function out_(){if(!ac.bus){const k=ac.createDynamicsCompressor(),e=ac.createGain();e.gain.value=.8;ac.bus=ac.createGain();ac.bus.gain.value=VOL;k.threshold.value=-9;k.knee.value=6;k.ratio.value=14;k.attack.value=.002;k.release.value=.12;ac.bus.connect(k).connect(e).connect(ac.destination)}return ac.bus}// khuếch đại rồi chặn đỉnh để không rè
 let ac;function tone(f,to,t,type='triangle',v=.14,at=0){const o=ac.createOscillator(),g=ac.createGain(),s=ac.currentTime+at;o.type=type;o.frequency.setValueAtTime(f,s);o.frequency.exponentialRampToValueAtTime(to,s+t);g.gain.setValueAtTime(v,s);g.gain.exponentialRampToValueAtTime(.0001,s+t);o.connect(g).connect(out_());o.start(s);o.stop(s+t)}
 function snd(n){if(store.mute)return;try{ac??=new AudioContext();if(ac.state!=='running'){ac.resume().catch(()=>{});return}
- ({start(){tone(60,140,.6,'sawtooth',.12)},drill(){tone(70+G.gear*22,60,.24,'sawtooth',.045)},mud(){tone(300,140,.18,'sine',.2)},valve(){tone(420,300,.07,'square',.06)},alarm(){for(let i=0;i<4;i++)tone(i%2?660:880,i%2?660:880,.16,'square',.07,i*.18)},quake(){tone(50,30,.7,'triangle',.3);tone(700,500,.12,'sine',.1,.5)},burst(){tone(50,190,.9,'sawtooth',.2)},spray(){tone(rnd(200,420),rnd(90,160),.16,'sawtooth',.05)},link(){tone(660,990,.2)},rich(){[784,988,1319].forEach((f,i)=>tone(f,f,.18,'triangle',.15,i*.08))},no(){tone(90,70,.12,'square',.06)},step(){tone(500,560,.03,'triangle',.05)},up(){tone(330,520,.1)},win(){[523,659,784,1047].forEach((f,i)=>tone(f,f,.24,'triangle',.14,i*.12))},lose(){[392,330,262].forEach((f,i)=>tone(f,f*.97,.28,'triangle',.13,i*.18))}})[n]()}catch{}}
+ ({drum(){tone(170,90,.16,'triangle',.2);tone(420,300,.06,'square',.04,.05)},horn(){tone(300,300,.35,'sawtooth',.07);tone(375,375,.35,'sawtooth',.06)},crash(){tone(130,45,.35,'sawtooth',.14);tone(300,120,.2,'square',.06,.05)},start(){tone(60,140,.6,'sawtooth',.12)},drill(){tone(70+G.gear*22,60,.24,'sawtooth',.045)},mud(){tone(300,140,.18,'sine',.2)},valve(){tone(420,300,.07,'square',.06)},alarm(){for(let i=0;i<4;i++)tone(i%2?660:880,i%2?660:880,.16,'square',.07,i*.18)},quake(){tone(50,30,.7,'triangle',.3);tone(700,500,.12,'sine',.1,.5)},burst(){tone(50,190,.9,'sawtooth',.2)},spray(){tone(rnd(200,420),rnd(90,160),.16,'sawtooth',.05)},link(){tone(660,990,.2)},rich(){[784,988,1319].forEach((f,i)=>tone(f,f,.18,'triangle',.15,i*.08))},no(){tone(90,70,.12,'square',.06)},step(){tone(500,560,.03,'triangle',.05)},up(){tone(330,520,.1)},win(){[523,659,784,1047].forEach((f,i)=>tone(f,f,.24,'triangle',.14,i*.12))},lose(){[392,330,262].forEach((f,i)=>tone(f,f*.97,.28,'triangle',.13,i*.18))}})[n]()}catch{}}
 
 /* ---------- vẽ ---------- */
 const cv=$('c');let g=cv.getContext('2d'),S=1;
@@ -250,7 +292,39 @@ function surface(now){const s=G.site,[a,b,c]=s.sky,x0=G.cam.x;B(x0,0,W,GY+2,0,a)
  for(let i=0;i<26;i++){const x=i*121+(i*i*37)%70;if(x<x0-60||x>x0+W+60||Math.abs(x-G.x)<200||s.sea||G.wells.some(w=>Math.abs(w.x-x)<90))continue;
   if(s.n==='Sa mạc'){B(x-5,GY-44,10,42,5,'#3f8f45');B(x-19,GY-32,8,18,4,'#3f8f45');B(x-19,GY-18,18,7,3,'#3f8f45')}else if(s.n==='Núi đá')P('#7a8794',x-26,GY-3,x-10,GY-26,x+8,GY-20,x+22,GY-3);else if(s.n==='Bắc Cực')P('#e9f5fb',x-30,GY-3,x-8,GY-34,x+12,GY-12,x+30,GY-3);
   else{B(x-3,GY-26,7,24,2,'#6b4a2b');const z=s.n==='Rừng rậm'?1.7:1;E(x,GY-22-18*z,17*z,21*z,'#3f8f45');E(x-5,GY-28-18*z,9*z,10*z,'#62b35a')}}}
-function draw(now){g.setTransform(S,0,0,S,0,0);g.save();g.beginPath();g.rect(0,0,W,H);g.clip();g.translate(-G.cam.x,-G.cam.y);const r=R(),run=G.st==='drill'&&G.stuck<=0,down=['drill','kick','gush'].includes(G.st),sea=G.site.sea;
+function drum(x,y,w,h,c='#2f7fe6'){B(x,y-h,w,h,3,c);B(x,y-h*.72,w,2.5,1,'#00000045');B(x,y-h*.36,w,2.5,1,'#00000045');B(x+2,y-h+2,w*.2,h-4,1,'#ffffff40')}
+function slot(i,j,x,y){const v=VE[i];if(v.box){B(x+1,y-v.sh+1,v.sw-2,v.sh-1,2,['#d8503a','#2f7fe6','#3f9d5a','#e0a020'][(j*3+(j>3))%4]);for(let k=1;k<6;k++)B(x+k*v.sw/6,y-v.sh+4,2,v.sh-7,0,'#00000028')}else{const w=v.sw/2-1.5;drum(x+1,y,w,v.sh-1);drum(x+v.sw/2+.5,y,w,v.sh-1,'#2a6fcc')}}
+const slotAt=(i,j)=>[VE[i].bed[0]+j%4*VE[i].sw,VE[i].bed[1]-(j>3?VE[i].sh:0)];
+function veh(i,s,now){// đuôi ở x = 0, đầu ở x = len, chạm đất ở y = 0
+ const v=VE[i],L=v.len,wh=(x,r)=>{E(x,-r,r,r,'#1d232b');E(x,-r,r*.5,r*.5,'#cfd3da');const a=now/70;E(x+Math.cos(a)*r*.3,-r+Math.sin(a)*r*.3,1.8,1.8,'#5c6570')},cab=(x,w,h,c)=>{P(c,x,-14,x,-h,x+w*.62,-h,x+w,-h*.52,x+w,-14);P('#cdefff',x+w*.22,-h+7,x+w*.58,-h+7,x+w*.86,-h*.54,x+w*.22,-h*.54);B(x+w-6,-26,7,8,2,'#ffe98a');B(x+w*.12,-h*.44,w*.3,4,2,'#00000030')};
+ if(v.sea){const b=v.bed[1];P(i>3?'#8f2f3c':'#e8e3d3',-2,b,L,b-8,L-34,4,22,4);P(i>3?'#5f1d28':'#c2502e',12,-10,L-26,-10,L-34,4,22,4);B(0,b-3,L-14,5,2,'#3a4654');const w=v.bed[0]-18,h=i>3?88:58;B(8,b-h,w,h,4,'#f4f1e6');for(let k=0;k<3;k++)B(14+k*(w-10)/3,b-h+9,(w-10)/3-4,11,2,'#4d8fbd');B(16,b-h-20,16,20,2,'#ffb02e');B(16,b-h-14,16,5,0,'#17303a')}
+ else{const cw=i===0?40:i===1?50:58,h=i===0?56:i===1?70:80;B(4,v.bed[1],L-cw-2,9,2,'#3a4654');cab(L-cw,cw,h,['#4aa36a','#e07b2e','#8a5cc9'][i]);if(!v.box){B(4,v.bed[1]-9,3,10,1,'#5c6570')}const r=i?12:10;for(const x of i===0?[30,L-22]:i===1?[34,62,L-26]:[30,57,84,L-74,L-24])wh(x,r)}
+ s.forEach((q,j)=>{if(q>0)slot(i,j,...slotAt(i,j))})}
+const laneY=y=>400+y*68;
+function thing(o,x,y,sea,now){// vật cản
+ if(o.go){const q=Math.min(1,o.go/.8);y-=q*(sea?0:190);if(sea)g.globalAlpha=1-q}
+ if(sea){if(o.k===0){E(x,y-8,34,17,'#3f5f86');P('#3f5f86',x-30,y-8,x-52,y-26,x-40,y-6);E(x+16,y-12,3,3,'#fff');for(const k of[-1,1])LN('#dff4ff',3,x+4,y-26,x+4+k*7,y-42-Math.sin(now/200)*3)}else if(o.k===1){P('#6d7683',x-30,y+4,x-14,y-30,x+4,y-18,x+14,y-38,x+30,y+4);E(x,y+4,38,6,'#d8f0ff90')}else{B(x-12,y-24,24,24,8,'#e63946');B(x-12,y-15,24,6,0,'#fff');LN('#444',3,x,y-24,x,y-42);E(x,y-44,4,4,Math.sin(now/200)>0?'#ffd23f':'#a07a10')}}
+ else{if(o.k===0){for(const k of[-16,-8,10,18])B(x+k-2,y-14,5,14,1,'#3a2f2a');E(x,y-24,26,14,'#f4efe6');E(x-8,y-27,9,7,'#4a3a33');E(x+10,y-21,6,5,'#4a3a33');E(x-27,y-34,9,8,'#f4efe6');E(x-34,y-31,4,4,'#f0a8a0');E(x-29,y-36,1.5,1.5,'#222')}else if(o.k===1){P('#8d97a6',x-26,y,x-18,y-24,x+4,y-32,x+22,y-16,x+27,y);P('#b3bcc8',x-18,y-24,x+4,y-32,x-2,y-14)}else{E(x,y-6,32,10,'#20262e');E(x,y-4,25,6,'#3a4654')}}
+ g.globalAlpha=1}
+function drawTrip(now){const T=G.tr,v=VE[T.i],sea=v.sea,drive=G.st!=='load'&&T.x>0,x0=T.x;g.save();g.beginPath();g.rect(0,0,W,H);g.clip();B(0,0,W,H,0,sea?'#a9dcf0':'#8fd3e8');E(830,70,32,32,'#ffd23f');
+ for(let i=0;i<6;i++){const x=((i*220-x0*.12)%1320+1320)%1320-150;E(x,70+i%3*36,40,15,'#ffffffcc');E(x+28,60+i%3*36,27,17,'#ffffffcc')}
+ const hill=(k,y,h,c)=>{g.fillStyle=c;g.beginPath();g.moveTo(0,H);for(let x=0;x<=W;x+=20){const q=x0*k+x;g.lineTo(x,y-h-Math.sin(q/150)*h*.5-Math.sin(q/57)*h*.2)}g.lineTo(W,H);g.fill()};
+ hill(.15,sea?306:310,sea?14:56,sea?'#7fae9a':'#6fb394');if(sea)B(0,300,W,300,0,'#2b86b8');else{B(0,300,W,300,0,'#6fbf4b');for(let i=0;i<14;i++){const x=((i*131-x0*.6)%1834+1834)%1834-80;B(x-4,276,8,30,2,'#6b4a2b');E(x,262,24,28,i%3?'#3f8f45':'#569f4a')}}
+ if(!drive&&G.st==='load'){// bến chất hàng
+  B(0,sea?452:440,W,H,0,sea?'#2b86b8':'#59636f');if(sea){B(0,440,300,160,0,'#8d97a6');B(0,440,300,10,0,'#c5ccd6')}B(30,190,230,250,8,'#c2502e');P('#8c3419',16,196,145,130,274,196);B(60,250,170,190,4,'#3b2a24');TX('KHO DẦU',145,226,26,'#fff3e0');
+  const n=Math.min(12,Math.ceil(left()/Math.max(1,v.cap/8)));for(let k=0;k<n;k++)drum(70+k%4*39,438-(k/4|0)*56,34,52,k%3?'#2f7fe6':'#2a6fcc');
+  const z=Math.min(1.75,580/v.len),ox=345,oy=sea?500+Math.sin(now/600)*3:530;g.save();g.translate(ox,oy);g.scale(z,z);const wait=new Set(T.fly.map(f=>f.j));veh(T.i,T.s.map((q,j)=>wait.has(j)?0:q),0);g.restore();
+  for(const f of T.fly){const[sx,sy]=slotAt(T.i,f.j),q=f.t,x=150+(ox+sx*z-150)*q,y=380+(oy+sy*z-380)*q-Math.sin(q*Math.PI)*190;g.save();g.translate(x,y);g.scale(z,z);slot(T.i,f.j,0,0);g.restore()}
+  if(sea)for(let x=300;x<W+30;x+=40)E(x,512+Math.sin(now/500+x/60)*3,28,7,'#5fb4dd');
+  g.translate(0,54);B(330,24,600,66,16,'#17303ae8');TX(full()?(left()>0?'Đầy rồi! Xuất phát thôi':'Hết dầu trong kho, xuất phát thôi'):'Chất thùng dầu lên '+v.n.toLowerCase(),630,53,22,'#fff3e0');for(let k=0;k<8;k++)B(438+k*49,64,44,14,5,T.s[k]?'#5fdc9b':'#0b1a20');g.restore();return}
+ if(sea)for(let r=0;r<5;r++)for(let x=-((x0+r*47)%96);x<W+50;x+=96)E(x,338+r*58+Math.sin(now/500+x/70+r)*3,24,4,'#5fb4dd');
+ else{B(0,334,W,232,0,'#59636f');B(0,334,W,6,0,'#e8e3d3');B(0,560,W,6,0,'#e8e3d3');for(const y of[415,483])for(let x=-(x0%110);x<W;x+=110)B(x,y,56,5,2,'#fff3e0b0')}
+ const fx=130+v.len,ex=T.d.len-x0+fx+70;if(ex<W+300){// nơi mua dầu
+  if(sea){B(ex,300,400,300,0,'#8d97a6');B(ex,300,400,10,0,'#c5ccd6');for(const k of[60,170]){LN('#e0a020',9,ex+k,300,ex+k,170);LN('#e0a020',9,ex+k-60,180,ex+k+60,170)}}else{for(const k of[40,130,220]){B(ex+k,200,72,110,8,'#e8edf2');E(ex+k+36,202,36,12,'#cfd8e0')}B(ex+300,120,16,190,2,'#c2502e')}B(ex-6,232,250,44,10,'#17303a');TX(T.d.n,ex+119,262,21,'#ffd23f')}
+ const list=T.o.filter(o=>!o.hit||1).map(o=>({y:o.l,f:()=>{const x=o.x-x0+fx;if(x>-80&&x<W+80)thing(o,x,laneY(o.l)+8,sea,now)}}));list.push({y:T.y+.01,f:()=>{if(T.safe>0&&Math.floor(now/110)%2)g.globalAlpha=.45;g.save();g.translate(130,laneY(T.y)+14+(G.st==='trip'?Math.sin(now/(sea?380:60))*(sea?3:.8):0));if(sea)E(v.len*.45,6,v.len*.55,8,'#d8f0ff90');veh(T.i,T.s,G.st==='trip'?now:0);g.restore();g.globalAlpha=1;if(T.horn>0)for(let k=0;k<3;k++){g.strokeStyle='#fff';g.lineWidth=4;g.globalAlpha=T.horn;g.beginPath();g.arc(fx+4,laneY(T.y)-34,18+k*16+(1-T.horn)*20,-.6,.6);g.stroke()}g.globalAlpha=1}});
+ list.sort((a,b)=>a.y-b.y).forEach(o=>o.f());
+ g.translate(0,56);B(150,18,660,50,16,'#17303ae8');TX('Kho',172,49,16,'#fff3e0','left');TX(T.d.n,792,49,16,'#fff3e0','right');const q=clamp(x0/T.d.len,0,1);B(226,36,390,12,6,'#0b1a20');B(226,36,Math.max(12,390*q),12,6,'#5fdc9b');E(226+390*q,42,10,10,'#ffd23f');g.restore()}
+function draw(now){g.setTransform(S,0,0,S,0,0);if(G.tr){drawTrip(now);return}g.save();g.beginPath();g.rect(0,0,W,H);g.clip();g.translate(-G.cam.x,-G.cam.y);const r=R(),run=G.st==='drill'&&G.stuck<=0,down=['drill','kick','gush'].includes(G.st),sea=G.site.sea;
  B(G.cam.x,G.cam.y,W,H,0,'#3a2a22');if(G.cam.y<GY)surface(now);under(now);
  for(const k in G.seis){if(G.cam.y>40)break;const v=G.seis[k],x=k*BIN;B(x-15,GY+190-v*150,30,v*150,4,v>.7?'#ffd23f':v>.42?'#ffa94d':'#9fd8e6')}
  if(G.wave){for(let i=0;i<4;i++){g.globalAlpha=G.wave*.7;g.strokeStyle='#fff';g.lineWidth=4;g.beginPath();g.arc(G.x,GY,(1-G.wave)*330+i*22,0,Math.PI);g.stroke()}g.globalAlpha=1}
@@ -272,9 +346,9 @@ function draw(now){g.setTransform(S,0,0,S,0,0);g.save();g.beginPath();g.rect(0,0
   TX('Độ nóng',W-250,108,14,'#fff3e0','left');B(W-182,96,158,15,7,'#0b1a20');B(W-180,98,Math.max(8,154*clamp(G.heat,0,1)),11,5,G.heat>.75?'#ff4d3d':G.heat>.5?'#ffa94d':'#5fdc9b');TX('Tốc độ',W-250,134,14,'#fff3e0','left');for(let i=0;i<3;i++)B(W-182+i*54,122,50,15,5,i<=G.gear?'#7ff0ff':'#0b1a20');TX(G.stuck>0?'Đang chờ nguội…':G.heat>.7?'Bơm bùn mau!':'Sâu nhất tới '+num(limit())+' m',W-137,158,15,G.heat>.7||G.stuck>0?'#ff9d8f':'#cfe3e6')}
  if(G.st==='kick'||G.st==='gush'&&!G.up&&G.taps<10){const n=G.st==='kick'?8:10;B(W/2-170,H-92,340,62,16,'#17303af0');TX('Đóng van! Bấm liên tục',W/2,H-64,20,'#fff3e0');B(W/2-150,H-54,300,14,7,'#0b1a20');B(W/2-148,H-52,Math.max(8,296*Math.min(1,G.taps/n)),10,5,'#5fdc9b')}
  if(G.st==='pick'){B(W-222,12,210,46,14,'#17303ae8');TX('Giếng đã khoan: '+G.tried,W-117,42,18,'#fff3e0');const z=x=>90+(W-330)*x/WORLD;B(90,20,W-330,12,6,'#17303ae8');for(const w of G.wells)E(z(w.x),26,6,6,w.ok?'#5fdc9b':'#8d97a6');for(const k in G.seis)if(G.seis[k]>.7)E(z(k*BIN),26,3,3,'#ffd23f');P('#e63946',z(G.x),30,z(G.x)-8,44,z(G.x)+8,44)}}
-cv.addEventListener('pointerdown',e=>{if(!$('menu').hidden||e.button)return;const r=cv.getBoundingClientRect(),x=(e.clientX-r.x)/r.width*W;if(G.st==='pick'){G.want=clamp(G.cam.x+x,100,WORLD-100);snd('step')}else if(G.st==='drill')pump();else act(1)});// chạm: chọn chỗ, bơm bùn hoặc đóng van
+cv.addEventListener('pointerdown',e=>{if(!$('menu').hidden||e.button)return;const r=cv.getBoundingClientRect(),x=(e.clientX-r.x)/r.width*W;if(G.st==='load'){load();return}if(G.st==='trip'){const q=(e.clientY-r.y)/r.height*H-laneY(G.tr.y);if(q>12)lane(1);else if(q<-95)lane(-1);else horn();return}if(G.st==='pick'){G.want=clamp(G.cam.x+x,100,WORLD-100);snd('step')}else if(G.st==='drill')pump();else act(1)});// chạm: chọn chỗ, bơm bùn hoặc đóng van
 addEventListener('pageshow',e=>{if(e.persisted)location.reload()});// quay lại từ Đào vàng thì đọc lại quỹ tiền
 
-let last=0;function frame(now){let dt=Math.min(.1,(now-last)/1000||0);last=now;poll(dt);if($('menu').hidden)for(;dt>0;dt-=.017)update(Math.min(dt,.017));else if($('menu').querySelector('.yard'))yardDraw();draw(now);requestAnimationFrame(frame)}
+let last=0;function frame(now){let dt=Math.min(.1,(now-last)/1000||0);last=now;poll(dt);market(dt);if($('menu').hidden)for(;dt>0;dt-=.017)update(Math.min(dt,.017));else if($('menu').querySelector('.yard'))yardDraw();draw(now);requestAnimationFrame(frame)}
 fit();title();requestAnimationFrame(frame);
 </script></body></html>

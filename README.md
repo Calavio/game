@@ -1,14 +1,16 @@
 # Góc chơi game
 
+## ▶ [Bấm vào đây để chơi](https://calavio.github.io/game/)
+
 Các game nhỏ chạy trên trình duyệt, chơi bằng tay cầm hoặc bàn phím.
 
-| Game | Thư mục |
+| Game | Bấm để chơi |
 |---|---|
-| Đảo đá gạch | [da-gach](da-gach/) |
-| Xếp vòng đá | [xep-vong](xep-vong/) |
-| Đào vàng | [dao-vang](dao-vang/) |
-| Nối ống nước | [ong-nuoc](ong-nuoc/) |
-| Khoan dầu | [khoan-dau](khoan-dau/) |
+| Đảo đá gạch | [da-gach](https://calavio.github.io/game/da-gach/) |
+| Xếp vòng đá | [xep-vong](https://calavio.github.io/game/xep-vong/) |
+| Đào vàng | [dao-vang](https://calavio.github.io/game/dao-vang/) |
+| Nối ống nước | [ong-nuoc](https://calavio.github.io/game/ong-nuoc/) |
+| Khoan dầu | [khoan-dau](https://calavio.github.io/game/khoan-dau/) |
 
 ## Thêm game mới
 

@@ -304,7 +304,9 @@ function rumble(w,v,ms){const s=G.co||joining?srcs[w]:device==='pad'&&padOn?'pad
 const dirOf=w=>{const S=G.co?[srcs[w]]:[...(padOn?['pad'+padOn.index]:[]),'L','R'];for(const s of S){if(!s)continue;if(s.startsWith('pad')){const d=pads[s.slice(3)]?.dir??-1;if(d>=0)return d}else if(held[s].length)return held[s][0]}return-1};
 
 /* ---------- âm thanh ---------- */
-let ac;function tone(f,to,t,type='square',v=.06,at=0){const o=ac.createOscillator(),g=ac.createGain(),s=ac.currentTime+at;o.type=type;o.frequency.setValueAtTime(f,s);o.frequency.exponentialRampToValueAtTime(to,s+t);g.gain.setValueAtTime(v,s);g.gain.exponentialRampToValueAtTime(.0001,s+t);o.connect(g).connect(ac.destination);o.start(s);o.stop(s+t)}
+const VOL=4;// âm lượng chung của game
+function out_(){if(!ac.bus){const k=ac.createDynamicsCompressor(),e=ac.createGain();e.gain.value=.8;ac.bus=ac.createGain();ac.bus.gain.value=VOL;k.threshold.value=-9;k.knee.value=6;k.ratio.value=14;k.attack.value=.002;k.release.value=.12;ac.bus.connect(k).connect(e).connect(ac.destination)}return ac.bus}// khuếch đại rồi chặn đỉnh để không rè
+let ac;function tone(f,to,t,type='square',v=.06,at=0){const o=ac.createOscillator(),g=ac.createGain(),s=ac.currentTime+at;o.type=type;o.frequency.setValueAtTime(f,s);o.frequency.exponentialRampToValueAtTime(to,s+t);g.gain.setValueAtTime(v,s);g.gain.exponentialRampToValueAtTime(.0001,s+t);o.connect(g).connect(out_());o.start(s);o.stop(s+t)}
 function snd(n){if(store.mute)return;try{ac??=new AudioContext();if(ac.state!=='running'){ac.resume().catch(()=>{});return}
  ({kick(){tone(220,70,.12)},hit(){tone(110,40,.16,'triangle',.25)},no(){tone(90,70,.1)},undo(){tone(300,500,.1,'triangle',.12)},step(){tone(500,620,.05,'triangle',.08)},star(){tone(660,990,.18,'triangle',.15)},open(){[392,523,659,784].forEach((f,i)=>tone(f,f,.16,'square',.05,i*.09))},win(){[523,659,784,1047].forEach((f,i)=>tone(f,f,.22,'square',.05,i*.11))}})[n]()}catch{}}
 

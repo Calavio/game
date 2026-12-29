@@ -24,6 +24,7 @@ button{font:700 18px/1.2 inherit;font-family:inherit;min-height:48px;padding:8px
 button:focus{outline:4px solid var(--ink);background:var(--sun);color:var(--dark)}
 .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:8px}button[aria-disabled=true]{opacity:.5}.grid button{font-size:20px;padding:10px 4px}.grid small{display:block;font-size:14px;font-weight:500}
 .kids{display:flex;gap:10px;margin-bottom:12px}.kids div{flex:1;border-radius:14px;padding:16px 10px}.kids b{display:block;font-size:24px}
+.box h2{margin:12px 0 6px;font-size:18px;font-weight:700}
 </style></head><body>
 <header><b id="name"></b><span id="info"></span></header>
 <main id="play"><canvas id="c"></canvas><div id="toast" role="status"></div><div id="menu"></div></main>
@@ -38,33 +39,37 @@ const rnd=(a,b)=>a+Math.random()*(b-a),money=n=>n.toLocaleString('vi-VN')+' đ�
 
 /* ---------- đồ dưới đất ---------- */
 // r: bán kính, v: tiền, w: độ nặng (kéo chậm đi bấy nhiêu lần)
-const KIND={g1:{r:13,v:50,w:1.5},g2:{r:23,v:120,w:2.6},g3:{r:42,v:500,w:6},r1:{r:19,v:10,w:3},r2:{r:33,v:20,w:6.5},dia:{r:12,v:600,w:1.2},bag:{r:20,v:0,w:2},tnt:{r:21,v:1,w:1.2},mole:{r:16,v:20,w:1.3},moled:{r:16,v:620,w:1.4}};
+const KIND={g1:{r:13,v:50,w:1.5},g2:{r:23,v:120,w:2.6},g3:{r:42,v:500,w:6},r1:{r:19,v:10,w:3},r2:{r:33,v:20,w:6.5},dia:{r:12,v:600,w:1.2},bag:{r:20,v:0,w:2},tnt:{r:21,v:1,w:1.2},mole:{r:16,v:20,w:1.3},moled:{r:16,v:620,w:1.4},chest:{r:27,v:800,w:4},clock:{r:17,v:0,w:1.2}};
 const OUT=430,BACK=540,BLAST=105;
-const pull=w=>BACK/(1+(w-1)*(G.strong?.45:1));
+const pull=w=>BACK*(1+.15*G.up.reel)/(1+(w-1)*(G.strong?.45:1));
+const grab=o=>KIND[o.k].r+7+(o.k==='tnt'?0:5*G.up.hook);// móc to dễ trúng hơn, nhưng không dễ đụng TNT hơn
+const ONCE=['strong','luck','book','polish','aim'],NOUP={reel:0,hook:0,time:0},spent=()=>{for(const k of ONCE)G[k]=false};// ONCE: món chỉ dùng một màn
 const worth=o=>Math.round(KIND[o.k].v*(o.k[0]==='r'&&G.book?5:1)*(o.k==='dia'&&G.polish?1.5:1));
-const G={two:false,lv:1,bank:0,bombs:2,earn:0,share:[0,0],total:[0,0],goal:0,time:TIME,on:false,items:[],hooks:[],fx:[]};
+const G={two:false,lv:1,bank:0,bombs:2,earn:0,share:[0,0],total:[0,0],goal:0,time:TIME,on:false,items:[],hooks:[],fx:[],up:{reel:0,hook:0,time:0},price:1,bonus:false,tmax:TIME};
 const HX=two=>two?[300,660]:[480];
-function lay(lv,two){// rải đồ, càng xuống sâu càng quý
+function lay(lv,two,bonus){// rải đồ, càng xuống sâu càng quý
  const L=[],put=(k,y0,y1,near)=>{const r=KIND[k].r;for(let t=0;t<80;t++){const x=near?near.x+rnd(-95,95):rnd(40+r,W-40-r),y=near?near.y+rnd(-80,80):rnd(y0,y1);
    if(x<30+r||x>W-30-r||y<TOP+60+r||y>H-14-r)continue;if(!HX(two).some(h=>Math.abs(Math.atan2(x-h,y-TOP))<1.1))continue;
    if(L.some(o=>Math.hypot(o.x-x,o.y-y)<r+KIND[o.k].r+9))continue;const o={k,x,y,seed:Math.random()*99,vx:k.startsWith('mole')?(Math.random()<.5?-1:1)*rnd(45,70+lv*4):0};L.push(o);return o}};
  const m=two?1.5:1,n=(a,b=0,max=99)=>Math.round(Math.min(max,a+b*lv)*m);
+ if(bonus){for(const[k,c,y]of[['chest',2,380],['g3',3,360],['dia',5,330],['g2',5,240],['g1',6,190]])for(let i=0;i<Math.round(c*m);i++)put(k,y,560);return L}
  for(let i=0;i<n(1.6,.25,4);i++)put('g3',360,560);for(let i=0;i<n(.5,.4,4);i++)put('dia',400,585);
  for(let i=0;i<n(1,.5,5);i++)put('r2',260,540);for(let i=0;i<n(3.6);i++)put('g2',240,540);for(let i=0;i<n(1,.12,2);i++)put('bag',260,560);
  for(let i=0;i<n(2,.5,6);i++)put('r1',200,500);for(let i=0;i<n(5);i++)put('g1',190,480);
  if(lv>=2)for(let i=0;i<n(1,.2,3);i++)put(lv>=4&&i%2===0?'moled':'mole',230,540);
  if(lv>=3){const q=L.filter(o=>o.k==='g3'||o.k==='dia');for(let i=0;i<n(1,.1,2);i++)put('tnt',300,560,q[Math.floor(rnd(0,q.length))])}
+ if(lv>=2&&Math.random()<.7)put('clock',280,540);if(lv>=3&&Math.random()<.6)put('chest',400,560);
  return L}
 function estimate(L,two){// số tiền một người thạo có thể đào trong một màn, để đặt mục tiêu vừa sức
- const s=[G.strong,G.book,G.polish];G.strong=G.book=G.polish=false;
- const a=L.filter(o=>o.k!=='tnt'&&!o.k.startsWith('mole')).map(o=>{const d=Math.min(...HX(two).map(h=>Math.hypot(o.x-h,o.y-TOP)));return{v:o.k==='bag'?200:worth(o),t:1.6+d/OUT+d/pull(KIND[o.k].w)}}).sort((p,q)=>q.v/q.t-p.v/p.t);
- [G.strong,G.book,G.polish]=s;let t=GOALTIME*(two?2:1),v=0;for(const o of a)if(t>=o.t){t-=o.t;v+=o.v}return v}
-const share=lv=>G.two?Math.min(.62,.3+.035*lv):Math.min(.5,.27+.03*lv);
-function begin(){Object.assign(G,{earn:0,share:[0,0],time:TIME,on:true,fx:[],items:lay(G.lv,G.two),met:false});
- G.goal=Math.max(150,Math.round(estimate(G.items,G.two)*share(G.lv)/50)*50);
- G.hooks=HX(G.two).map((x,i)=>({x,ph:i*1.6,a:0,len:34,st:'swing',it:null,arm:0}));keepRun();hud();keys()}
-function keepRun(){const m=G.two?2:1;store.run[m]={lv:G.lv,bank:G.bank,bombs:G.bombs,strong:G.strong,book:G.book,polish:G.polish,luck:G.luck,total:[...G.total]};store.best[m]=Math.max(store.best[m]||0,G.lv);save()}
-function newRun(two,old){Object.assign(G,{two,lv:1,bank:0,total:[0,0],bombs:2,strong:false,book:false,polish:false,luck:false},old||{});begin()}
+ const s=[G.strong,G.book,G.polish,G.up];G.strong=G.book=G.polish=false;G.up=NOUP;
+ const a=L.filter(o=>!['tnt','chest','clock'].includes(o.k)&&!o.k.startsWith('mole')).map(o=>{const d=Math.min(...HX(two).map(h=>Math.hypot(o.x-h,o.y-TOP)));return{v:o.k==='bag'?200:worth(o),t:1.6+d/OUT+d/pull(KIND[o.k].w)}}).sort((p,q)=>q.v/q.t-p.v/p.t);
+ [G.strong,G.book,G.polish,G.up]=s;let t=GOALTIME*(two?2:1),v=0;for(const o of a)if(t>=o.t){t-=o.t;v+=o.v}return v}
+const share=lv=>(G.two?Math.min(.62,.3+.035*lv):Math.min(.5,.27+.03*lv))*Math.min(2,1+.04*Math.max(0,lv-10));// từ màn 11 tăng dần, tối đa gấp đôi, để nâng cấp có ích
+function begin(bonus=false){const s=bonus?30:TIME+8*G.up.time;Object.assign(G,{bonus,earn:0,share:[0,0],time:s,tmax:s,on:true,fx:[],items:lay(G.lv,G.two,bonus),met:bonus});
+ G.goal=bonus?0:Math.max(150,Math.round(estimate(G.items,G.two)*share(G.lv)/50)*50);
+ G.hooks=HX(G.two).map((x,i)=>({x,ph:i*1.6,a:0,len:34,st:'swing',it:null,arm:0,run:0}));keepRun();hud();keys()}
+function keepRun(){const m=G.two?2:1;store.run[m]={lv:G.lv,bank:G.bank,bombs:G.bombs,total:[...G.total],up:{...G.up},...Object.fromEntries(ONCE.map(k=>[k,!!G[k]]))};store.best[m]=Math.max(store.best[m]||0,G.lv);save()}
+function newRun(two,old){Object.assign(G,{two,lv:1,bank:0,total:[0,0],bombs:2,price:1+.07*(old?.lv||1)},Object.fromEntries(ONCE.map(k=>[k,false])),old||{});G.up={...NOUP,...old?.up};begin()}
 
 /* ---------- luật chơi ---------- */
 function fire(w){const h=G.hooks[w];if(!G.on||!h||h.st!=='swing')return;h.st='out';snd('fire')}
@@ -79,7 +84,11 @@ function take(w,o){const h=G.hooks[w],x=h.x+(w?-70:70);
   if(u<.18){G.bombs++;word(x,TOP-46,'+1 thuốc nổ','#fff');snd('coin')}
   else if(u<.3&&!G.strong){G.strong=true;word(x,TOP-46,'Khỏe hơn!','#fff');snd('coin')}
   else gain(w,u<.55?Math.round(rnd(30,60))*10:u<.75?Math.round(rnd(12,30))*10:Math.round(rnd(1,8))*10,x)}
- else gain(w,worth(o),x)}
+ else if(o.k==='clock'){G.time+=10;G.tmax=Math.max(G.tmax,G.time);word(x,TOP-46,'+10 giây','#fff');snd('coin')}
+ else{let v=o.k==='chest'?Math.round(rnd(40,120))*10:worth(o);
+  if(o.k[0]==='r'||o.k==='mole')h.run=0;// đá, chuột chũi không: đứt chuỗi
+  else if(++h.run>1){const p=Math.min(5,h.run-1)*10;v+=Math.round(v*p/100);word(h.x,TOP-84,h.run+' lần liên tiếp, thêm '+p+'%','#fff')}
+  gain(w,v,x)}}
 function gain(w,v,x){G.earn+=v;G.share[w]+=v;if(G.two){G.bank+=v;G.total[w]+=v;keepRun()}// hai người: tiền vào quỹ chung ngay, trượt màn cũng không mất
  word(x,TOP-46,'+'+v);snd(v>=400?'rich':v<30?'poor':'coin');
  if(!G.met&&G.earn>=G.goal){G.met=true;toast('Đủ tiền qua màn rồi, đào thêm để dành mua đồ!')}}
@@ -92,25 +101,29 @@ function update(dt){
  for(const o of G.items)if(o.vx){o.x+=o.vx*dt;if(o.x<40&&o.vx<0||o.x>W-40&&o.vx>0)o.vx*=-1}
  G.hooks.forEach((h,w)=>{h.arm=Math.max(0,h.arm-dt);
   if(h.st==='swing'){h.ph+=dt*1.75;h.a=Math.sin(h.ph)*1.25;return}
-  if(h.st==='out'){h.len+=OUT*dt;const p=tip(h),o=G.items.find(q=>Math.hypot(q.x-p.x,q.y-p.y)<KIND[q.k].r+7);
-   if(o){h.st='in';if(o.k==='tnt'){explode(o);rumble(w,1,300)}else{h.it=o;G.items=G.items.filter(q=>q!==o);snd('grab');rumble(w,.3,80)}}
-   else if(p.x<8||p.x>W-8||p.y>H-6)h.st='in';return}
+  if(h.st==='out'){h.len+=OUT*dt;const p=tip(h),o=G.items.find(q=>Math.hypot(q.x-p.x,q.y-p.y)<grab(q));
+   if(o){h.st='in';if(o.k==='tnt'){h.run=0;explode(o);rumble(w,1,300)}else{h.it=o;G.items=G.items.filter(q=>q!==o);snd('grab');rumble(w,.3,80)}}
+   else if(p.x<8||p.x>W-8||p.y>H-6){h.st='in';h.run=0}return}
   h.len-=(h.it?pull(KIND[h.it.k].w):BACK*1.25)*dt;if(h.len<=34){h.len=34;h.st='swing';if(h.it){const o=h.it;h.it=null;take(w,o);hud()}}});
  const rest=G.items.some(o=>o.k!=='tnt')||G.hooks.some(h=>h.it);
  if(G.time<=0||!rest)finish()}
-function finish(){if(!G.on)return;G.on=false;G.time=Math.max(0,G.time);const ok=G.earn>=G.goal,who2=G.two?` Bé Đỏ đào ${money(G.share[0])}, bé Xanh đào ${money(G.share[1])}. Quỹ chung đang có ${money(G.bank)}.`:'';hud();
- if(ok){snd('win');if(!G.two)G.bank+=G.earn;G.lv++;G.strong=G.book=G.polish=G.luck=false;G.price=[.9,1,1.1][Math.floor(rnd(0,3))]*(1+.07*G.lv);keepRun();
-  show('Qua màn '+(G.lv-1)+'!',`Đào được ${money(G.earn)}.`+who2,[['Vào cửa hàng',shop]])}
- else{snd('lose');G.strong=G.book=G.polish=G.luck=false;keepRun();show('Hết giờ!',`Được ${money(G.earn)}, cần ${money(G.goal)}.`+who2,[['Thử lại màn này',()=>{begin();hide()}],['Về đầu',title]])}}
+function finish(){if(!G.on)return;G.on=false;G.time=Math.max(0,G.time);
+ if(G.bonus){if(!G.two)G.bank+=G.earn;keepRun();hud();snd('win');show('Hết giờ kho báu!',`Nhặt được ${money(G.earn)}.`+(G.two?` Bé Đỏ ${money(G.share[0])}, bé Xanh ${money(G.share[1])}.`:''),[['Vào cửa hàng',()=>shop()]]);return}
+ const ok=G.earn>=G.goal,who2=G.two?` Bé Đỏ đào ${money(G.share[0])}, bé Xanh đào ${money(G.share[1])}. Quỹ chung đang có ${money(G.bank)}.`:'';hud();
+ if(ok){snd('win');if(!G.two)G.bank+=G.earn;G.lv++;spent();G.price=[.9,1,1.1][Math.floor(rnd(0,3))]*(1+.07*G.lv);keepRun();
+  show('Qua màn '+(G.lv-1)+'!',`Đào được ${money(G.earn)}.`+who2,(G.lv-1)%3===0?[['Vào màn kho báu',()=>{begin(true);hide();toast('30 giây, nhặt được bao nhiêu hưởng bấy nhiêu!')}]]:[['Vào cửa hàng',()=>shop()]])}
+ else{snd('lose');spent();keepRun();show('Hết giờ!',`Được ${money(G.earn)}, cần ${money(G.goal)}.`+who2,[['Thử lại màn này',()=>{begin();hide()}],['Vào cửa hàng',()=>shop()],['Về đầu',title]])}}
 
 /* ---------- cửa hàng ---------- */
-const SHOP=[['bombs','Thuốc nổ',90,'Ném bỏ đồ đang kéo'],['strong','Nước tăng lực',260,'Kéo nhanh hơn, 1 màn'],['luck','Cỏ may mắn',110,'Túi bí mật toàn đồ tốt, 1 màn'],['book','Sách về đá',80,'Đá bán giá gấp 5, 1 màn'],['polish','Nước đánh bóng',200,'Kim cương thêm nửa giá, 1 màn']];
-function shop(at=-1){const c=s=>Math.round(s[2]*G.price/10)*10;
- show('Cửa hàng',`Đang có ${money(G.bank)} và ${G.bombs} thuốc nổ.`,[['Đào màn '+G.lv,()=>{begin();hide()}]],'<div class="grid">'+SHOP.map((s,i)=>{const own=s[0]!=='bombs'&&G[s[0]];return`<button data-i="${i}" aria-disabled="${own||G.bank<c(s)}">${s[1]}<small>${s[3]}</small><small>${own?'Đã mua':money(c(s))}</small></button>`}).join('')+'</div>');
- $('menu').querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{const s=SHOP[b.dataset.i];if(s[0]!=='bombs'&&G[s[0]]){toast('Món này mua rồi');return}if(G.bank<c(s)){toast('Chưa đủ tiền');snd('no');return}
-  G.bank-=c(s);if(s[0]==='bombs')G.bombs++;else G[s[0]]=true;snd('coin');keepRun();shop(+b.dataset.i)});
+const SHOP=[['bombs','Thuốc nổ',90,'Ném bỏ đồ đang kéo'],['strong','Nước tăng lực',260,'Kéo đồ nặng nhanh hơn'],['aim','Tia ngắm',150,'Thấy trước móc sẽ trúng gì'],['luck','Cỏ may mắn',110,'Túi bí mật toàn đồ tốt'],['book','Sách về đá',80,'Đá bán giá gấp 5'],['polish','Nước đánh bóng',200,'Kim cương thêm nửa giá']];
+const UPS=[['reel','Tời máy','Kéo nhanh thêm 15%'],['hook','Móc to','Dễ trúng hơn'],['time','Đồng hồ cát','Mỗi màn thêm 8 giây']],UPCOST=[1500,4000,9000];// nâng cấp giữ mãi trong ván
+function shop(at=-1){const c=s=>Math.round(s[2]*G.price/10)*10,uc=u=>UPCOST[G.up[u[0]]],bt=(i,off,n,d,p)=>`<button data-i="${i}" aria-disabled="${off}">${n}<small>${d}</small><small>${p}</small></button>`;
+ show('Cửa hàng',`Đang có ${money(G.bank)} và ${G.bombs} thuốc nổ.`,[['Đào màn '+G.lv,()=>{begin();hide()}],['Về đầu',title]],'<h2>Dùng cho một màn</h2><div class="grid">'+SHOP.map((s,i)=>{const own=s[0]!=='bombs'&&G[s[0]];return bt(i,own||G.bank<c(s),s[1],s[3],own?'Đã mua':money(c(s)))}).join('')+'</div><h2>Nâng cấp, dùng mãi</h2><div class="grid">'+UPS.map((u,i)=>{const p=uc(u);return bt(i+SHOP.length,!p||G.bank<p,u[1]+' '+G.up[u[0]]+'/3',u[2],p?money(p):'Cao nhất rồi')}).join('')+'</div>');
+ $('menu').querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{const i=+b.dataset.i,s=SHOP[i],u=UPS[i-SHOP.length],p=s?c(s):uc(u);
+  if(s&&s[0]!=='bombs'&&G[s[0]]){toast('Món này mua rồi');return}if(!p){toast('Nâng cấp cao nhất rồi');return}if(G.bank<p){toast('Chưa đủ tiền');snd('no');return}
+  G.bank-=p;if(u)G.up[u[0]]++;else if(s[0]==='bombs')G.bombs++;else G[s[0]]=true;snd('coin');keepRun();shop(i)});
  (at<0?$('bt').firstChild:$('menu').querySelector(`[data-i="${at}"]`)).focus()}
-function hud(){$('name').textContent='Màn '+G.lv+(G.two?', hai người':'');$('info').textContent=`${G.earn.toLocaleString('vi-VN')} / ${money(G.goal)}${G.two?' · Quỹ chung: '+money(G.bank):''} · Thuốc nổ: ${G.bombs} · Còn ${Math.max(0,Math.ceil(G.time))} giây`}
+function hud(){if(G.bonus){$('name').textContent='Màn kho báu';$('info').textContent=`Nhặt được ${money(G.earn)} · Còn ${Math.max(0,Math.ceil(G.time))} giây`;return}$('name').textContent='Màn '+G.lv+(G.two?', hai người':'');$('info').textContent=`${G.earn.toLocaleString('vi-VN')} / ${money(G.goal)}${G.two?' · Quỹ chung: '+money(G.bank):''} · Thuốc nổ: ${G.bombs} · Còn ${Math.max(0,Math.ceil(G.time))} giây`}
 
 /* ---------- menu ---------- */
 let back=null;
@@ -123,9 +136,9 @@ function nav(dx,dy){const bs=[...$('menu').querySelectorAll('button')],a=documen
  const r=a.getBoundingClientRect(),cx=r.x+r.width/2,cy=r.y+r.height/2;let hit,bd=1e9;
  for(const b of bs){if(b===a)continue;const q=b.getBoundingClientRect(),x=q.x+q.width/2-cx,y=q.y+q.height/2-cy,al=x*dx+y*dy,ac=Math.abs(x*dy)+Math.abs(y*dx);if(al<8||dx&&Math.abs(y)>r.height/2)continue;if(al+ac*2<bd){bd=al+ac*2;hit=b}}
  if(!hit&&dx)hit=bs[bs.indexOf(a)+dx];if(hit){hit.focus();snd('step')}}
-function title(){const r=store.run,go=(two,old)=>{const f=()=>{newRun(two,old);hide()};if(two)askJoin(f);else{f()}};
+function title(){const r=store.run,go=(two,old)=>{const f=()=>{newRun(two,old);if(old&&G.bank>=100){G.on=false;shop()}else hide()};if(two)askJoin(f);else{f()}};
  show('Đào vàng','Móc câu đung đưa, canh đúng lúc thì thả. Đào đủ tiền trước khi hết giờ. Đồ nặng kéo lâu, thùng TNT thì đừng đụng vào.',[...(r[1]?.lv>1?[['Một người, tiếp màn '+r[1].lv,()=>go(false,r[1])]]:[]),[r[1]?.lv>1?'Một người, chơi mới':'Một người',()=>go(false)],...(r[2]?.lv>1||r[2]?.bank>0?[['Hai người, tiếp màn '+r[2].lv,()=>go(true,r[2])]]:[]),[r[2]?.lv>1||r[2]?.bank>0?'Hai người, chơi mới':'Hai người',()=>go(true)],['Game khác',()=>{location.href='../index.html'}]])}
-function pause(){if(!G.on)return;show('Tạm dừng','',[['Chơi tiếp',hide],...(G.met?[['Kết thúc màn sớm',()=>{hide();finish()}]]:[]),['Chơi lại màn này',()=>{begin();hide()}],...(G.two?[['Đổi tay cầm hai bé',()=>askJoin(hide)]]:[]),[store.mute?'Bật âm thanh':'Tắt âm thanh',()=>{store.mute=!store.mute;save();pause()}],['Về đầu',title]]);back=()=>G.two&&srcs.length<2?title():hide()}
+function pause(){if(!G.on)return;show('Tạm dừng','',[['Chơi tiếp',hide],...(G.met&&!G.bonus?[['Kết thúc màn sớm',()=>{hide();finish()}]]:[]),...(G.bonus?[]:[['Chơi lại màn này',()=>{begin();hide()}]]),...(G.two?[['Đổi tay cầm hai bé',()=>askJoin(hide)]]:[]),[store.mute?'Bật âm thanh':'Tắt âm thanh',()=>{store.mute=!store.mute;save();pause()}],['Về đầu',title]]);back=()=>G.two&&srcs.length<2?title():hide()}
 let tt;function toast(s){$('toast').textContent=s;$('toast').classList.add('on');clearTimeout(tt);tt=setTimeout(()=>$('toast').classList.remove('on'),2200)}
 
 
@@ -188,6 +201,8 @@ function thing(o,now){const r=KIND[o.k].r;switch(o.k){
  case'g1':case'g2':case'g3':lump(r,o.seed,GOLD);break;case'r1':case'r2':lump(r,o.seed,ROCK);break;case'dia':gem(r*1.25);break;
  case'bag':E(0,4,r,r*.88,'#a8743c');E(-3,2,r*.8,r*.7,'#c8924f');P('#a8743c',-9,-10,-13,-24,13,-24,9,-10);R(-10,-14,20,5,2,'#e63946');g.fillStyle='#fff3e0';g.font='800 22px "Baloo 2",sans-serif';g.textAlign='center';g.fillText('?',0,12);break;
  case'tnt':R(-17,-22,34,44,7,'#8f1f28');R(-17,-22,26,44,7,'#d33a3f');R(-18,-15,36,4,1,'#4a2a1f');R(-18,12,36,4,1,'#4a2a1f');R(-16,-8,32,17,2,'#fff3e0');g.fillStyle='#2c1a12';g.font='800 14px "Baloo 2",sans-serif';g.textAlign='center';g.fillText('TNT',0,6);break;
+ case'chest':R(-27,-4,54,24,5,'#7a4320');R(-27,-22,54,22,10,'#9a5a2c');R(-24,-19,48,6,3,'#bd7a42');R(-27,-3,54,5,1,'#ffc928');for(const x of[-19,13])R(x,-22,6,42,2,'#ffc928');R(-7,-7,14,14,4,'#ffe27a');E(0,0,2.6,3.6,'#4a2a1f');break;
+ case'clock':R(-5,-24,10,8,3,'#c98a10');E(0,0,18,18,'#c98a10');E(0,0,14.5,14.5,'#fff3e0');g.strokeStyle='#2c1a12';g.lineWidth=3;g.lineCap='round';g.beginPath();g.moveTo(0,-9);g.lineTo(0,0);g.lineTo(6,4);g.stroke();break;
  default:{const f=o.vx<0?-1:1,b=Math.sin(now/70)*2;g.save();g.scale(f,1);R(-12,8+b*.6,8,6,3,'#4b3a44');R(4,8-b*.6,8,6,3,'#4b3a44');E(0,0,17,12,'#75606c');E(-3,-3,12,7,'#8d7784');E(17,2,5,4,'#f0a0a8');E(9,-4,2,2.5,'#1c1216');if(o.k==='moled'){g.translate(18,12);gem(9)}g.restore()}}}
 function miner(h,w,now){const x=h.x,busy=h.st==='in'&&h.it,c=KID[w],b=busy?Math.sin(now/60)*2:0;
  E(x,TOP-4,46,7,'#0003');R(x-44,TOP-20,88,14,4,'#6b3f2a');R(x-44,TOP-20,88,6,3,'#9a6240');
@@ -195,26 +210,31 @@ function miner(h,w,now){const x=h.x,busy=h.st==='in'&&h.it,c=KID[w],b=busy?Math.
  if(h.arm){R(10,-26,18,8,4,'#f0b48a')}else R(8,-16,20,8,4,'#f0b48a');g.restore();
  E(x+8,TOP-24,14,14,'#4a2a1f');E(x+8,TOP-24,9,9,'#c98a10');const a=h.len*.09;g.strokeStyle='#fff3e0';g.lineWidth=4;g.beginPath();g.moveTo(x+8,TOP-24);g.lineTo(x+8+Math.cos(a)*17,TOP-24+Math.sin(a)*17);g.stroke();
  if(G.two){g.font='800 19px "Baloo 2",sans-serif';g.textAlign='right';g.lineWidth=5;g.strokeStyle='#fff';const s=c.n+': '+G.total[w].toLocaleString('vi-VN');g.strokeText(s,x-52,TOP-22);g.fillStyle=c.d;g.fillText(s,x-52,TOP-22)}}
+function aim(h,w){// tia ngắm: chạy tới món đầu tiên sẽ trúng
+ const dx=Math.sin(h.a),dy=Math.cos(h.a);let l=h.len,o;for(;!o&&l<900;l+=4){const x=h.x+dx*l,y=TOP+dy*l;if(x<8||x>W-8||y>H-6)break;o=G.items.find(q=>Math.hypot(q.x-x,q.y-y)<grab(q))}
+ g.save();g.setLineDash([3,13]);g.lineCap='round';g.lineWidth=5;g.strokeStyle=o?.k==='tnt'?'#ff6b5e':'#fff';g.globalAlpha=.85;g.beginPath();g.moveTo(h.x+dx*(h.len+26),TOP+dy*(h.len+26));g.lineTo(h.x+dx*l,TOP+dy*l);g.stroke();g.setLineDash([]);if(o){g.lineWidth=4;g.beginPath();g.arc(o.x,o.y,KIND[o.k].r+8,0,7);g.stroke()}g.restore()}
 function rope(h,w,now){const p=tip(h);g.strokeStyle='#2c1a12';g.lineWidth=3.5;g.beginPath();g.moveTo(h.x,TOP-14);g.lineTo(p.x,p.y);g.stroke();g.save();g.translate(p.x,p.y);g.rotate(-h.a);
  if(h.it){g.save();g.translate(0,KIND[h.it.k].r*.8);thing(h.it,now);g.restore()}
- const o=h.it?Math.min(20,KIND[h.it.k].r*.7):11;g.lineCap='round';for(const[c,l]of[['#3a3540',7],['#cfd3da',3.5]]){g.strokeStyle=c;g.lineWidth=l;g.beginPath();g.moveTo(0,-7);g.lineTo(0,0);for(const s of[-1,1]){g.moveTo(0,0);g.quadraticCurveTo(s*(o+5),4,s*o*.7,18)}g.stroke()}E(0,-1,5,5,KID[w].c);g.restore()}
+ const o=h.it?Math.min(20,KIND[h.it.k].r*.7):11+G.up.hook*3;g.lineCap='round';for(const[c,l]of[['#3a3540',7],['#cfd3da',3.5]]){g.strokeStyle=c;g.lineWidth=l;g.beginPath();g.moveTo(0,-7);g.lineTo(0,0);for(const s of[-1,1]){g.moveTo(0,0);g.quadraticCurveTo(s*(o+5),4,s*o*.7,18)}g.stroke()}E(0,-1,5,5,KID[w].c);g.restore()}
 const SPECK=Array.from({length:90},(_,i)=>[(i*137.5)%W,TOP+30+(i*83.7)%(H-TOP-40),2+i%4]);
-function draw(now){g.setTransform(S,0,0,S,0,0);g.lineJoin='round';
- R(0,0,W,TOP+4,0,'#8fd3e8');E(840,46,30,30,'#ffd23f');for(const[x,y,s]of[[110,38,1],[560,30,.8]]){E(x,y,30*s,13*s,'#fff');E(x+24*s,y-8*s,22*s,15*s,'#fff');E(x+50*s,y,26*s,12*s,'#fff')}
- P('#5fa88a',0,TOP,0,96,120,66,250,104,390,72,540,106,690,78,820,108,960,82,960,TOP);
- R(0,TOP,W,H-TOP,0,'#8a5533');P('#754527',0,250,160,232,340,262,520,238,700,266,960,240,960,H,0,H);P('#5f3620',0,400,200,418,420,392,640,424,960,398,960,H,0,H);
- for(const[x,y,r]of SPECK)E(x,y,r*1.6,r,y<250?'#754527':y<405?'#5f3620':'#4a2a1f');
- R(0,TOP-8,W,16,0,'#4f9a3c');for(let x=0;x<W;x+=24)P('#6fbf4b',x,TOP-8,x+12,TOP+12,x+24,TOP-8);R(0,TOP-12,W,8,0,'#6fbf4b');
+// cảnh: trời, mặt trời hoặc trăng, đồi, ba lớp đất, hai màu cỏ; đổi sau mỗi 5 màn
+const LAND=[['#8fd3e8','#ffd23f','#5fa88a',['#8a5533','#754527','#5f3620','#4a2a1f'],['#4f9a3c','#6fbf4b']],['#cfe6f2','#fff3c4','#9dbccd',['#57738f','#455f7a','#354c64','#283b50'],['#c3dbe8','#ffffff']],['#ffd9a0','#ff8b3d','#d98a55',['#a4492f','#873824','#6a2a1c','#521f15'],['#d69a4c','#f0bd6a']],['#2b2a55','#f4f1de','#3d3a70',['#54477a','#433866','#332a50','#251e3c'],['#2f6b5e','#458f7c']]],GOLDLAND=['#5b2c83','#ffd23f','#7b3fb0',['#6b3a78','#582e66','#452352','#34193f'],['#c98a10','#ffd23f']];
+function draw(now){const L=G.bonus?GOLDLAND:LAND[Math.floor((G.lv-1)/5)%LAND.length],D=L[3];g.setTransform(S,0,0,S,0,0);g.lineJoin='round';
+ R(0,0,W,TOP+4,0,L[0]);E(840,46,30,30,L[1]);for(const[x,y,s]of[[110,38,1],[560,30,.8]]){E(x,y,30*s,13*s,'#fff');E(x+24*s,y-8*s,22*s,15*s,'#fff');E(x+50*s,y,26*s,12*s,'#fff')}
+ P(L[2],0,TOP,0,96,120,66,250,104,390,72,540,106,690,78,820,108,960,82,960,TOP);
+ R(0,TOP,W,H-TOP,0,D[0]);P(D[1],0,250,160,232,340,262,520,238,700,266,960,240,960,H,0,H);P(D[2],0,400,200,418,420,392,640,424,960,398,960,H,0,H);
+ for(const[x,y,r]of SPECK)E(x,y,r*1.6,r,y<250?D[1]:y<405?D[2]:D[3]);
+ R(0,TOP-8,W,16,0,L[4][0]);for(let x=0;x<W;x+=24)P(L[4][1],x,TOP-8,x+12,TOP+12,x+24,TOP-8);R(0,TOP-12,W,8,0,L[4][1]);
  for(const o of G.items){g.save();g.translate(o.x,o.y);thing(o,now);g.restore()}
- G.hooks.forEach((h,w)=>rope(h,w,now));G.hooks.forEach((h,w)=>miner(h,w,now));
+ if(G.aim&&G.on)G.hooks.forEach((h,w)=>{if(h.st==='swing')aim(h,w)});G.hooks.forEach((h,w)=>rope(h,w,now));G.hooks.forEach((h,w)=>miner(h,w,now));
  for(const f of G.fx){if(f.k==='boom'){const q=f.t/.45;g.globalAlpha=1-q;E(f.x,f.y,f.r*(.4+q*.7),f.r*(.4+q*.7),'#ff8b3d');E(f.x,f.y,f.r*(.25+q*.45),f.r*(.25+q*.45),'#ffe27a');g.globalAlpha=1}
   else{g.globalAlpha=Math.min(1,(1.1-f.t)*3);g.font='800 30px "Baloo 2",sans-serif';g.textAlign='center';g.lineWidth=7;g.strokeStyle='#2c1a12';g.strokeText(f.s,f.x,f.y-f.t*20);g.fillStyle=f.c;g.fillText(f.s,f.x,f.y-f.t*20);g.globalAlpha=1}}
  const q=G.goal?Math.min(1,G.earn/G.goal):0;R(12,12,196,18,9,'#2c1a12');if(q)R(15,15,Math.max(12,190*q),12,6,q>=1?'#6fbf4b':'#ffd23f');
- const u=Math.max(0,G.time/TIME);R(W-208,12,196,18,9,'#2c1a12');if(u)R(W-205,15,Math.max(12,190*u),12,6,u<.17?'#e63946':'#fff3e0')}
+ const u=Math.max(0,G.time/G.tmax);R(W-208,12,196,18,9,'#2c1a12');if(u)R(W-205,15,Math.max(12,190*u),12,6,u<.17?'#e63946':'#fff3e0')}
 cv.addEventListener('pointerdown',e=>{if(!$('menu').hidden||e.button)return;const r=cv.getBoundingClientRect(),x=(e.clientX-r.x)/r.width*W,y=(e.clientY-r.y)/r.height*H,w=G.two&&x>W/2?1:0;if(y<TOP)boom(w);else fire(w)});// chạm vào thợ mỏ: ném thuốc nổ
 
 let last=0;function frame(now){let dt=Math.min(.1,(now-last)/1000||0);last=now;poll(dt);if($('menu').hidden||!G.on)for(;dt>0;dt-=.017)update(Math.min(dt,.017));draw(now);requestAnimationFrame(frame)}
 newRunPreview();fit();title();requestAnimationFrame(frame);
 function newRunPreview(){// cảnh nền sau menu, không ghi đè ván đang chơi dở
- const r=JSON.stringify([store.run,store.best]);newRun(false);[store.run,store.best]=JSON.parse(r);save()}
+ const r=JSON.stringify([store.run,store.best]);newRun(false);G.lv=Math.max(1,store.run[1]?.lv||1);[store.run,store.best]=JSON.parse(r);save()}
 </script></body></html>

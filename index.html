@@ -22,6 +22,14 @@ a:focus,a:hover{outline:6px solid #ffd23f}
 svg{display:block;width:100%}
 div>b{display:block;font-size:26px;line-height:1.2;font-weight:800}
 a div{padding:14px 18px 18px}
+#bk{margin-top:34px;background:#0b3a44;border-radius:20px;padding:18px 22px 22px}
+h2{font-size:26px;line-height:1.2;margin:0 0 4px;font-weight:800}
+.row{display:flex;flex-wrap:wrap;gap:12px;margin-top:14px}
+button{font:inherit;font-weight:700;color:#0b2b33;background:#ffd23f;border:0;border-radius:14px;padding:10px 20px;cursor:pointer}
+button.alt{background:#2d6a72;color:#fff8e7}
+button:focus-visible,button:hover{outline:4px solid #fff8e7}
+#msg:not(:empty){margin-top:14px;white-space:pre-line}
+[hidden]{display:none!important}
 </style></head><body><header><div><h1>Góc chơi game</h1><p>Chọn bằng tay cầm, bàn phím hoặc chuột.</p></div>
 <svg viewBox="0 0 1200 520" preserveAspectRatio="xMidYMax slice" role="img" aria-label="Bé Đỏ và bé Xanh đá gạch về ô của mình trên một hòn đảo"><rect width="1200" height="520" fill="#9be0f2"/><circle cx="990" cy="92" r="52" fill="#ffd23f"/><path transform="translate(90 80) scale(1)" d="M0 40a22 22 0 0 1 6-43 34 34 0 0 1 64-10 27 27 0 0 1 42 20 17 17 0 0 1 0 33z" fill="#fff"/><path transform="translate(760 60) scale(0.8)" d="M0 40a22 22 0 0 1 6-43 34 34 0 0 1 64-10 27 27 0 0 1 42 20 17 17 0 0 1 0 33z" fill="#fff"/>
 <path d="M0 250h1200v270H0z" fill="#2fb3c0"/><path d="M880 250c30-34 66-44 96-22 28-24 70-14 92 22z" fill="#5fa88a"/><path d="M0 330q50-14 100 0t100 0 100 0 100 0 100 0 100 0 100 0 100 0 100 0 100 0 100 0 100 0v190H0z" fill="#1397a5"/><path d="M0 430q50-14 100 0t100 0 100 0 100 0 100 0 100 0 100 0 100 0 100 0 100 0 100 0 100 0v90H0z" fill="#087e8b"/>
@@ -43,7 +51,11 @@ a div{padding:14px 18px 18px}
 <text y="-126" text-anchor="middle" font-size="25" font-weight="800" fill="#0b2b33">Bé Xanh</text></g>
 </svg></header>
 <main>
-<div id="list"></div></main>
+<div id="list"></div>
+<section id="bk"><h2>Sao lưu</h2><p>Tải tiến trình của mọi game thành một file, rồi mở file đó ở máy khác để chơi tiếp.</p>
+<div class="row"><button id="out">Tải file sao lưu</button><button id="in" class="alt">Mở file sao lưu</button><button id="undo" class="alt" hidden>Hoàn tác lần mở file</button></div>
+<p id="msg" role="status"></p><div class="row" id="ask" hidden><button id="yes">Thay bằng bản trong file</button><button id="no" class="alt">Thôi, giữ nguyên</button></div>
+<input id="file" type="file" accept=".json,application/json" hidden></section></main>
 <script>
 // Thêm game mới: tạo thư mục con có index.html, rồi thêm một dòng vào đây.
 const GAMES=[
@@ -62,6 +74,35 @@ const A=[...list.children];A[0].focus({preventScroll:true});
 function move(dx,dy){const i=A.indexOf(document.activeElement);if(i<0)return A[0].focus();
  const cols=A.filter(a=>a.offsetTop===A[0].offsetTop).length,n=i+dx+dy*cols;if(A[n])A[n].focus()}
 addEventListener('keydown',e=>{const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(d){e.preventDefault();move(...d)}else if(e.key===' '&&A.includes(document.activeElement)){e.preventDefault();document.activeElement.click()}});
+/* ---------- sao lưu: gom dữ liệu localStorage của các game vào một file JSON ---------- */
+const $=i=>document.getElementById(i),SAVES={dagach:'Đảo đá gạch',xepvong:'Xếp vòng đá',daovang:'Đào vàng',ongnuoc:'Nối ống nước',khoandau:'Khoan dầu'},MARK='goc-choi-game',OLD='saoluu-truoc';
+const isObj=v=>!!v&&typeof v==='object'&&!Array.isArray(v),num=n=>(+n||0).toLocaleString('vi-VN');
+const get=k=>{try{return localStorage.getItem(k)}catch{return null}},now=()=>Object.fromEntries(Object.keys(SAVES).map(k=>[k,get(k)]));
+function brief(k,v){const two=(o,f)=>[1,2].filter(m=>o?.[m]).map(m=>(m>1?'hai người ':'một người ')+f(o[m])).join(', ');
+ return k==='daovang'?two(v.run,q=>'màn '+num(q.lv)+', '+num(q.bank)+' đồng'):k==='ongnuoc'?two(v.lv,q=>'màn '+num(q)):k==='khoandau'?'trúng '+num(v.rec?.hit)+' giếng':k==='dagach'?'màn '+num((+v.cur||0)+1):''}
+const lines=d=>Object.keys(d).map(k=>{const b=brief(k,d[k]);return'• '+SAVES[k]+(b?': '+b:'')}).join('\n');
+function put(d){// ghi hết hoặc không ghi gì
+ const was=Object.fromEntries(Object.keys(d).map(k=>[k,get(k)]));try{for(const k in d)if(d[k]===null)localStorage.removeItem(k);else localStorage.setItem(k,d[k]);return true}catch{try{for(const k in was)if(was[k]===null)localStorage.removeItem(k);else localStorage.setItem(k,was[k])}catch{}return false}}
+function read(s){// trả về dữ liệu hợp lệ, hoặc báo lỗi
+ let f;try{f=JSON.parse(s)}catch{throw Error('File này không đọc được, có thể bị hỏng hoặc chọn nhầm file.')}
+ if(!isObj(f)||f.app!==MARK||!isObj(f.data))throw Error('Đây không phải file sao lưu của Góc chơi game.');
+ if(f.v!==1)throw Error('File này do bản mới hơn tạo ra. Tải lại trang rồi thử lại.');
+ const d={};for(const k in SAVES)if(Object.hasOwn(f.data,k)){if(!isObj(f.data[k])||JSON.stringify(f.data[k]).includes('<'))throw Error('Dữ liệu '+SAVES[k]+' trong file bị hỏng.');d[k]=f.data[k]}
+ if(!Object.keys(d).length)throw Error('File này không có tiến trình nào.');return{d,at:new Date(f.at)}}
+let pend=null;const say=(s,ask)=>{$('msg').textContent=s;$('ask').hidden=!ask;if(!ask)pend=null;$('undo').hidden=!get(OLD)};
+$('out').onclick=()=>{const data={};for(const k in SAVES)try{const v=JSON.parse(get(k));if(isObj(v))data[k]=v}catch{}
+ if(!Object.keys(data).length){say('Chưa có tiến trình nào để lưu. Chơi xong một màn rồi quay lại nhé.');return}
+ const d=new Date(),p=n=>String(n).padStart(2,'0'),name=`goc-choi-game-${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.json`;
+ const a=document.createElement('a'),u=URL.createObjectURL(new Blob([JSON.stringify({app:MARK,v:1,at:d.toISOString(),data},null,1)],{type:'application/json'}));a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),6e4);
+ say('Đã tạo file '+name+', xem trong thư mục Tải xuống. File gồm:\n'+lines(data))};
+$('in').onclick=()=>$('file').click();
+$('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+ try{if(f.size>2e6)throw Error('File quá lớn, chắc là chọn nhầm.');const q=read(await f.text());say((isNaN(q.at)?'File sao lưu':'File sao lưu lúc '+q.at.toLocaleString('vi-VN'))+' gồm:\n'+lines(q.d)+'\nTiến trình của các game này trên máy hiện tại sẽ bị thay thế.',true);pend=q.d;$('no').focus()}catch(x){say(x.message)}};
+$('no').onclick=()=>{say('Đã giữ nguyên tiến trình trên máy này.');$('in').focus()};
+$('yes').onclick=()=>{if(!pend)return;const d=Object.fromEntries(Object.entries(pend).map(([k,v])=>[k,JSON.stringify(v)]));
+ say(put({[OLD]:JSON.stringify(now()),...d})?'Xong! Chọn game ở trên để chơi tiếp.':'Trình duyệt không cho lưu (có thể đang ở cửa sổ ẩn danh hoặc hết chỗ). Tiến trình cũ vẫn giữ nguyên.');$('in').focus()};
+$('undo').onclick=()=>{let o;try{o=JSON.parse(get(OLD))}catch{}if(!isObj(o))return;const ok=put({...o,[OLD]:null});say(ok?'Đã trả lại tiến trình trước khi mở file.':'Chưa hoàn tác được, thử lại nhé.');$('in').focus()};
+$('undo').hidden=!get(OLD);
 const was={};
 function poll(){for(const p of navigator.getGamepads?.()||[]){if(!p)continue;
   const b=i=>p.buttons[i]?.pressed,x=p.axes[0]||0,y=p.axes[1]||0,std=p.mapping==='standard';
